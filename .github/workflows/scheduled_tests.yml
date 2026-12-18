@@ -1,0 +1,49 @@
+name: Automated Test Suite & Report
+
+on:
+  schedule:
+    # Weekly automated verification every Sunday at 03:00 UTC (08:30 IST)
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-report:
+    name: Run Automated Tests & Publish Report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Install Flutter and database test dependencies
+        run: |
+          flutter pub get
+          npm ci --prefix tool/database_tests
+
+      - name: Run full test suite and generate report
+        run: node tool/run_all_tests.mjs --require-backend
+
+      - name: Upload test report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chembuddy-test-report-${{ github.sha }}
+          path: |
+            build/test-reports/latest-report.md
+            build/test-reports/latest-report.json
+          retention-days: 14
