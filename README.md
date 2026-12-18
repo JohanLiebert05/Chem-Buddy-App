@@ -1,21 +1,18 @@
 # Chem Buddy by Prajwal A Kambar
 
-Flutter study companion for MSc Chemistry students (3.5.6): attendance, AI/PDF study, quizzes, flashcards, reactions, drawing, spectroscopy, calculators and exports.
+Flutter study companion for MSc Chemistry students (3.6.0): attendance, AI/PDF study, organic Study Mode & Curious, quizzes, flashcards, animated electron-flow reactions, drawing, spectroscopy, periodic table, virtual labs, compound & peptide libraries, PubChem lookup, and exports.
 
-See [USER_MANUAL.md](USER_MANUAL.md) and [deployment requirements](docs/REVIEW_FIXES.md). Old PDF/DOC manuals are historical.
+See [USER_MANUAL.md](USER_MANUAL.md), [RELEASE_NOTES.md](RELEASE_NOTES.md), and [deployment requirements](docs/REVIEW_FIXES.md). Old PDF/DOC manuals are historical.
 
 Made by Prajwal A Kambar.
 
-## Version 3.5.6
+## Version 3.6.0
 
-Revised build 36 adds **Predict with Gemini** for compound name/SMILES → predicted
-¹H/¹³C NMR, SVG spectra and checked structures through the existing cloud AI
-connection. [Prediction and validation notes](docs/GEMINI_NMR_PREDICTION.md).
+Build 40 adds an offline 118-element Periodic Table, three Virtual Labs (dilution, metal density, titration), an animated electron-flow mechanism player across all 37 Library mechanisms and 35 built-in Reaction Predictor entries, 156 Compound Names (138 offline 2D diagrams), an 18-peptide 2D/3D library, and live PubChem 2D/3D lookup.
 
-Adds SVG spectral previews, evidence-checked structure deduction with a student/MSc walkthrough, percentage-composition analysis, a light molecular sketcher with drawing checks, and fixes populated attendance rendering. See [spectroscopy](docs/SPECTROSCOPY_SOLVER.md) and [elemental analysis](docs/ELEMENTAL_ANALYSIS.md).
+Builds on 3.5.6–3.5.9 additions: **Study Mode** (60-level organic curriculum) and **Curious** ([study mode notes](docs/STUDY_MODE.md), [curious notes](docs/CURIOUS_EXPANSION.md)), **Predict with Gemini** for compound name/SMILES → predicted ¹H/¹³C NMR, SVG spectral previews, evidence-checked structure deduction, percentage-composition analysis, and a light molecular sketcher ([NMR prediction notes](docs/GEMINI_NMR_PREDICTION.md), [spectroscopy](docs/SPECTROSCOPY_SOLVER.md), [elemental analysis](docs/ELEMENTAL_ANALYSIS.md)).
 
-
-Material 3 Expressive light/dark themes, refined glass surfaces, a new setup flow, local guest mode, and Android Back exit confirmation. See [appearance and preview notes](docs/APPEARANCE.md). GitHub Releases provides the current APK; a separately labeled Preview APK is used when production signing is not configured.
+Material 3 Expressive light/dark themes, refined glass surfaces, local guest mode, startup/navigation performance improvements, and Android Back exit confirmation. See [appearance and preview notes](docs/APPEARANCE.md) and [performance notes](docs/PERFORMANCE.md). GitHub Releases provides split-ABI APKs (`ARM64` primary, plus `ARMv7` and `x86_64`); a separately labeled **ChemBuddy Preview** APK is used when production signing is not configured.
 
 ## Run
 

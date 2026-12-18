@@ -77,6 +77,64 @@ class _LabScreen extends StatefulWidget {
 }
 
 class _LabScreenState extends State<_LabScreen> {
+  static const _dilutionTrials = [
+    (targetC: 0.050, stockC: 0.50, targetV: 100, answerMl: 10),
+    (targetC: 0.100, stockC: 0.50, targetV: 100, answerMl: 20),
+    (targetC: 0.150, stockC: 0.50, targetV: 100, answerMl: 30),
+  ];
+
+  static const _densityTrials = [
+    (
+      massG: '27.0',
+      beforeMl: '40.0',
+      afterMl: '50.0',
+      displacedMl: '10.0',
+      metal: 'Aluminium',
+      density: '2.70',
+    ),
+    (
+      massG: '78.7',
+      beforeMl: '40.0',
+      afterMl: '50.0',
+      displacedMl: '10.0',
+      metal: 'Iron',
+      density: '7.87',
+    ),
+    (
+      massG: '44.8',
+      beforeMl: '40.0',
+      afterMl: '45.0',
+      displacedMl: '5.0',
+      metal: 'Copper',
+      density: '8.96',
+    ),
+  ];
+
+  static const _titrationTrials = [
+    (
+      acidMl: '25.0',
+      naohM: '0.100',
+      endpointMl: 20,
+      answer: '0.080',
+      options: ['0.050', '0.080', '0.125'],
+    ),
+    (
+      acidMl: '25.0',
+      naohM: '0.100',
+      endpointMl: 15,
+      answer: '0.060',
+      options: ['0.040', '0.060', '0.120'],
+    ),
+    (
+      acidMl: '20.0',
+      naohM: '0.100',
+      endpointMl: 25,
+      answer: '0.125',
+      options: ['0.080', '0.100', '0.125'],
+    ),
+  ];
+
+  int _trial = 0;
   double _stockMl = 0;
   double? _concentration;
   bool _measuredMass = false;
@@ -85,7 +143,8 @@ class _LabScreenState extends State<_LabScreen> {
   int _baseMl = 0;
   String? _feedback;
 
-  void _reset() => setState(() {
+  void _reset({bool nextSample = false}) => setState(() {
+    if (nextSample) _trial++;
     _stockMl = 0;
     _concentration = null;
     _measuredMass = false;
@@ -125,100 +184,123 @@ class _LabScreenState extends State<_LabScreen> {
                 child: Semantics(liveRegion: true, child: Text(feedback)),
               ),
             ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _reset(nextSample: true),
+              icon: const Icon(Icons.shuffle),
+              label: const Text('Try another sample'),
+            ),
+          ),
         ],
       ),
     ),
   );
 
-  List<Widget> _dilution() => [
-    const Text(
-      'Prepare 100 mL of 0.050 mol/L glucose from a 0.50 mol/L stock. Predict how much stock you need, then try it.',
-    ),
-    const SizedBox(height: 12),
-    Text('Stock solution · ${_stockMl.round()} mL'),
-    Slider(
-      value: _stockMl,
-      max: 100,
-      divisions: 100,
-      label: '${_stockMl.round()} mL',
-      semanticFormatterCallback: (value) =>
-          '${value.round()} millilitres of stock',
-      onChanged: (value) => setState(() {
-        _stockMl = value;
-        _concentration = null;
-        _feedback = null;
-      }),
-    ),
-    FilledButton(
-      onPressed: () => setState(() {
-        _concentration = 0.50 * _stockMl / 100;
-        _feedback = _stockMl == 10
-            ? 'Target reached. The moles of glucose stay constant during dilution. '
-                  'C₁V₁ = C₂V₂ gives 0.050 × 100 ÷ 0.50 = 10 mL of stock.'
-            : 'Target is 0.050 mol/L. '
-                  '${_stockMl < 10 ? 'Use more stock.' : 'Use less stock.'} '
-                  'The final volume stays at 100 mL.';
-      }),
-      child: const Text('Top up to 100 mL and mix'),
-    ),
-    if (_concentration case final concentration?)
+  List<Widget> _dilution() {
+    final trial = _dilutionTrials[_trial % _dilutionTrials.length];
+    final selectedMl = _stockMl.round();
+    return [
       Text(
-        'Measured concentration · ${concentration.toStringAsFixed(3)} mol/L',
+        'Prepare ${trial.targetV} mL of ${trial.targetC.toStringAsFixed(3)} mol/L glucose '
+        'from a ${trial.stockC.toStringAsFixed(2)} mol/L stock. Predict how much stock you need, then try it.',
       ),
-  ];
-
-  List<Widget> _density() => [
-    const Text(
-      'A metal sample has lost its label. Use the balance and the measuring cylinder, then match your calculated density to the reference values.',
-    ),
-    const SizedBox(height: 12),
-    OutlinedButton(
-      onPressed: _measuredMass
-          ? null
-          : () => setState(() => _measuredMass = true),
-      child: const Text('Measure mass on the balance'),
-    ),
-    if (_measuredMass) const Text('Balance reading · 27.0 g'),
-    OutlinedButton(
-      onPressed: _measuredVolume
-          ? null
-          : () => setState(() => _measuredVolume = true),
-      child: const Text('Lower the sample into the cylinder'),
-    ),
-    if (_measuredVolume)
-      const Text('Water level · 40.0 mL before, 50.0 mL after'),
-    if (_measuredMass && _measuredVolume) ...[
       const SizedBox(height: 12),
-      const Text('Which metal matches your calculated density?'),
-      for (final (metal, density) in [
-        ('Aluminium', '2.70'),
-        ('Iron', '7.87'),
-        ('Copper', '8.96'),
-      ])
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: ChoiceChip(
-            label: Text('$metal · $density g/cm³'),
-            selected: _metal == metal,
-            onSelected: (_) => setState(() {
-              _metal = metal;
-              _feedback = metal == 'Aluminium'
-                  ? 'Correct. The sample displaced 10.0 mL, so its density is '
-                        '27.0 ÷ 10.0 = 2.70 g/cm³, which matches aluminium.'
-                  : 'Try again. Subtract the starting water level from the final '
-                        'level to get the sample volume, then divide mass by volume.';
-            }),
-          ),
+      Text('Stock solution · $selectedMl mL'),
+      Slider(
+        value: _stockMl,
+        max: trial.targetV.toDouble(),
+        divisions: trial.targetV,
+        label: '$selectedMl mL',
+        semanticFormatterCallback: (value) =>
+            '${value.round()} millilitres of stock',
+        onChanged: (value) => setState(() {
+          _stockMl = value;
+          _concentration = null;
+          _feedback = null;
+        }),
+      ),
+      FilledButton(
+        onPressed: () => setState(() {
+          _concentration = trial.stockC * selectedMl / trial.targetV;
+          _feedback = selectedMl == trial.answerMl
+              ? 'Target reached. The moles of glucose stay constant during dilution. '
+                    'C₁V₁ = C₂V₂ gives ${trial.targetC.toStringAsFixed(3)} × ${trial.targetV} ÷ '
+                    '${trial.stockC.toStringAsFixed(2)} = ${trial.answerMl} mL of stock.'
+              : 'Target is ${trial.targetC.toStringAsFixed(3)} mol/L. '
+                    '${selectedMl < trial.answerMl ? 'Use more stock.' : 'Use less stock.'} '
+                    'The final volume stays at ${trial.targetV} mL.';
+        }),
+        child: Text('Top up to ${trial.targetV} mL and mix'),
+      ),
+      if (_concentration case final concentration?)
+        Text(
+          'Measured concentration · ${concentration.toStringAsFixed(3)} mol/L',
         ),
-    ],
-  ];
+    ];
+  }
 
-  List<Widget> _titration() {
-    final endpoint = _baseMl == 20;
-    final indicator = _baseMl < 20 ? 'Yellow' : (endpoint ? 'Green' : 'Blue');
+  List<Widget> _density() {
+    final trial = _densityTrials[_trial % _densityTrials.length];
     return [
       const Text(
-        'Titrate 25.0 mL of hydrochloric acid with 0.100 mol/L sodium hydroxide. Stop when the simulated indicator first turns green.',
+        'A metal sample has lost its label. Use the balance and the measuring cylinder, then match your calculated density to the reference values.',
+      ),
+      const SizedBox(height: 12),
+      OutlinedButton(
+        onPressed: _measuredMass
+            ? null
+            : () => setState(() => _measuredMass = true),
+        child: const Text('Measure mass on the balance'),
+      ),
+      if (_measuredMass) Text('Balance reading · ${trial.massG} g'),
+      OutlinedButton(
+        onPressed: _measuredVolume
+            ? null
+            : () => setState(() => _measuredVolume = true),
+        child: const Text('Lower the sample into the cylinder'),
+      ),
+      if (_measuredVolume)
+        Text('Water level · ${trial.beforeMl} mL before, ${trial.afterMl} mL after'),
+      if (_measuredMass && _measuredVolume) ...[
+        const SizedBox(height: 12),
+        const Text('Which metal matches your calculated density?'),
+        for (final (metal, density) in [
+          ('Aluminium', '2.70'),
+          ('Iron', '7.87'),
+          ('Copper', '8.96'),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: ChoiceChip(
+              label: Text('$metal · $density g/cm³'),
+              selected: _metal == metal,
+              onSelected: (_) => setState(() {
+                _metal = metal;
+                _feedback = metal == trial.metal
+                    ? 'Correct. The sample displaced ${trial.displacedMl} mL, so its density is '
+                          '${trial.massG} ÷ ${trial.displacedMl} = ${trial.density} g/cm³, '
+                          'which matches ${trial.metal.toLowerCase()}.'
+                    : 'Try again. Subtract the starting water level from the final '
+                          'level to get the sample volume, then divide mass by volume.';
+              }),
+            ),
+          ),
+      ],
+    ];
+  }
+
+  List<Widget> _titration() {
+    final trial = _titrationTrials[_trial % _titrationTrials.length];
+    final endpoint = _baseMl == trial.endpointMl;
+    final indicator = _baseMl < trial.endpointMl
+        ? 'Yellow'
+        : (endpoint ? 'Green' : 'Blue');
+    return [
+      Text(
+        'Titrate ${trial.acidMl} mL of hydrochloric acid with ${trial.naohM} mol/L sodium hydroxide. '
+        'Stop when the simulated indicator first turns green.',
       ),
       const SizedBox(height: 12),
       Text('NaOH added · ${_baseMl.toStringAsFixed(1)} mL'),
@@ -228,11 +310,11 @@ class _LabScreenState extends State<_LabScreen> {
         children: [
           for (final amount in [1, 5])
             OutlinedButton(
-              onPressed: _baseMl + amount > 30
+              onPressed: _baseMl + amount > 35
                   ? null
                   : () => setState(() {
                       _baseMl += amount;
-                      _feedback = _baseMl > 20
+                      _feedback = _baseMl > trial.endpointMl
                           ? 'You passed the endpoint. Reset and add smaller amounts as you approach it.'
                           : null;
                     }),
@@ -245,12 +327,13 @@ class _LabScreenState extends State<_LabScreen> {
         const Text(
           'You reached the endpoint. What was the concentration of the acid?',
         ),
-        for (final answer in ['0.050', '0.080', '0.125'])
+        for (final answer in trial.options)
           OutlinedButton(
             onPressed: () => setState(() {
-              _feedback = answer == '0.080'
+              _feedback = answer == trial.answer
                   ? 'Correct. HCl and NaOH react in a 1:1 ratio. '
-                        'The acid concentration is 0.100 × 20.0 ÷ 25.0 = 0.080 mol/L.'
+                        'The acid concentration is ${trial.naohM} × ${trial.endpointMl}.0 ÷ '
+                        '${trial.acidMl} = ${trial.answer} mol/L.'
                   : 'Try again. Calculate the moles of NaOH added, then divide by '
                         'the original acid volume in litres.';
             }),

@@ -48,13 +48,29 @@ class _MechanismStepViewerState extends State<MechanismStepViewer> {
   @override
   void didUpdateWidget(MechanismStepViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.mechanism.id != widget.mechanism.id) {
+    if (oldWidget.mechanism.id != widget.mechanism.id ||
+        oldWidget.initialStepIndex != widget.initialStepIndex ||
+        !_sameSteps(oldWidget.lessonSteps, widget.lessonSteps)) {
       _timer?.cancel();
       _timer = null;
       _step = 0;
       _transform.value = Matrix4.identity();
       _load();
     }
+  }
+
+  static bool _sameSteps(List<ReactionStep>? a, List<ReactionStep>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].stepNumber != b[i].stepNumber ||
+          a[i].title != b[i].title ||
+          a[i].svgAsset != b[i].svgAsset ||
+          a[i].svgContent != b[i].svgContent) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void _load() {

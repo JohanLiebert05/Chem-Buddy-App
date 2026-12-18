@@ -1,6 +1,6 @@
-# ChemBuddy 3.5.5 — operating guide
+# ChemBuddy 3.6.0 — operating guide
 
-Version 3.5.5 adds the reviewed fixes, new glass themes, local guest mode and a redesigned setup flow.
+Version 3.6.0 builds on the 3.5.x releases with an offline 118-element Periodic Table, Virtual Labs, an animated electron-flow mechanism player, Compound Names & Peptide libraries (2D/3D), PubChem lookup, organic Study Mode, Curious, the evidence-aware spectroscopy solver, glass themes, and local guest mode.
 
 ## Getting started
 
@@ -31,7 +31,9 @@ Present and Absent count. **Postponed and Excused/OD are excluded from numerator
 Notifications use Asia/Kolkata. Briefing is 8:30 AM; psychology facts default to 8 PM. Enable notifications/alarms. Battery restrictions can affect delivery. Actions are bound to the scheduling account.
 
 ## Chemistry and exports
-The toolkit covers solutions, units/stoichiometry, CFT, acid-base, thermo/kinetics, quantum, light, electrochemistry and analytical calculations.
+The toolkit covers solutions, units/stoichiometry, CFT, acid-base, thermo/kinetics, quantum, light, electrochemistry, analytical calculations, and three Virtual Labs (dilution, metal density, titration).
+
+Library includes an offline 118-element Periodic Table (families, Pauling electronegativity, temperature states), Compound Names (156 entries, 138 offline 2D diagrams), Peptide Structures (18 entries with 2D diagrams and rotatable 3D models), live PubChem 2D/3D lookup, Study Mode (60 organic levels), Curious (60 explorations), and an animated electron-flow mechanism player covering Library mechanisms and Reaction Predictor entries.
 
 The descriptor service is a limited educational estimator, **not an RDKit runtime**. Properties/screening results are approximate. Unsupported charges, isotopes, salts, metals and complex aromatic systems are rejected. Use validated chemistry tooling for research.
 
@@ -40,6 +42,6 @@ Reaction prediction combines finite offline rules with online AI. Saved predicti
 Exports are PDF, UTF-8 CSV and standalone reaction SVG. CSV opens in Excel but is not XLSX. Reaction PDFs embed a rendered scheme at print resolution; the standalone SVG remains vector. Inspect pagination/notation before submission. Reports imply no institutional certification.
 
 ## Releases and limitations
-Android is the CI build target; native features vary by platform. The existing APK download is approximately 136 MB; at least 500 MB free space is recommended. Future releases publish one version-matched APK. Older duplicate filenames are copies of one build.
+Android is the CI build target; native features vary by platform. Releases publish split-per-ABI APKs (`ARM64` primary, plus `ARMv7` and `x86_64` for older devices and emulators); when production signing secrets are absent, CI publishes a separately labeled **ChemBuddy Preview** package (`com.chembuddy.chem_buddy.preview`) alongside existing installs. At least 500 MB free space is recommended.
 
 Psychology facts cycle through the catalog before repeating. A dedicated GHS database, complete JSON backup/restore and encrypted local storage are not implemented. Older PDF/DOC manuals are historical; this guide supersedes them.

@@ -57,6 +57,22 @@ void main() {
       expect(diagrams['Methane'], contains('>H</text>'));
       expect(diagrams['Sodium chloride'], contains('>Cl</text>'));
       expect(CompoundStructureSvg.fromMolfile('invalid'), isNull);
+      const blankTitleV2000 =
+          '\n  ChemBuddy   2D\n\n  2  1  0  0  0  0            999 V2000\n'
+          '    0.0000    0.0000    0.0000 C   0  0\n'
+          '    1.0000    0.0000    0.0000 O   0  0\n'
+          '  1  2  1  0\n'
+          'M  RAD  1   1   1\n'
+          'M  END';
+      expect(CompoundStructureSvg.fromMolfile(blankTitleV2000), contains('>O</text>'));
+      const outOfRangeProperty =
+          'BadIndex\n  ChemBuddy   2D\n\n  2  1  0  0  0  0            999 V2000\n'
+          '    0.0000    0.0000    0.0000 C   0  0\n'
+          '    1.0000    0.0000    0.0000 O   0  0\n'
+          '  1  2  1  0\n'
+          'M  CHG  1  99   1\n'
+          'M  END';
+      expect(CompoundStructureSvg.fromMolfile(outOfRangeProperty), isNull);
     },
   );
 
@@ -130,5 +146,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('PubChem CID 2244'), findsOneWidget);
     expect(find.byType(SvgPicture), findsOneWidget);
+  });
+
+  testWidgets('step viewer reloads when initialStepIndex changes for same id', (
+    tester,
+  ) async {
+    final mechanism = ReactionMechanismService.instance.find('sn2')!;
+    await tester.runAsync(() async {
+      await Future.wait(
+        mechanism.steps.map((step) => rootBundle.loadString(step.svgAsset!)),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MechanismStepViewer(
+                mechanism: mechanism,
+                initialStepIndex: 0,
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MechanismStepViewer(
+                mechanism: mechanism,
+                initialStepIndex: 1,
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Step 2 of 3'), findsOneWidget);
   });
 }

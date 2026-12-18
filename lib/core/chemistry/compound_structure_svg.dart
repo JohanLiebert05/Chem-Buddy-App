@@ -5,7 +5,7 @@ import 'dart:ui';
 class CompoundStructureSvg {
   static String? fromMolfile(String sdf) {
     try {
-      final lines = sdf.trimLeft().split(RegExp(r'\r?\n'));
+      final lines = sdf.split(RegExp(r'\r?\n'));
       if (lines.length < 5 || !lines[3].contains('V2000')) return null;
       int column(String row, int offset) =>
           int.tryParse(row.substring(offset, offset + 3).trim()) ?? 0;
@@ -44,6 +44,11 @@ class CompoundStructureSvg {
           ) ||
           bonds.any(
             (bond) =>
+                bond.from < 0 ||
+                bond.from >= atomCount ||
+                bond.to < 0 ||
+                bond.to >= atomCount ||
+                bond.from == bond.to ||
                 bond.order < 1 ||
                 bond.order > 4 ||
                 !const [0, 1, 6].contains(bond.stereo),
@@ -67,6 +72,7 @@ class CompoundStructureSvg {
         if (fields.length < 5 || fields.first != 'M') continue;
         for (var i = 3; i + 1 < fields.length; i += 2) {
           final index = int.parse(fields[i]) - 1;
+          if (index < 0 || index >= atomCount) return null;
           final value = int.parse(fields[i + 1]);
           switch (fields[1]) {
             case 'CHG':
@@ -74,7 +80,7 @@ class CompoundStructureSvg {
             case 'ISO':
               isotopes[index] = value;
             case 'RAD':
-              if (value != 2) return null;
+              if (!const [1, 2, 3].contains(value)) return null;
               radicals.add(index);
           }
         }
@@ -107,6 +113,7 @@ class CompoundStructureSvg {
         for (final (index, atom) in atoms.indexed)
           if (!hidden.contains(index)) atom.position,
       ];
+      if (visible.isEmpty) return null;
       final minX = visible.map((point) => point.dx).reduce(math.min);
       final maxX = visible.map((point) => point.dx).reduce(math.max);
       final minY = visible.map((point) => point.dy).reduce(math.min);

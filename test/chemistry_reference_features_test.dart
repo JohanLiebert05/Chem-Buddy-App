@@ -43,6 +43,21 @@ void main() {
     await tester.tap(find.text('Aluminium · 2.70 g/cm³'));
     await tester.pumpAndSettle();
     expect(find.textContaining('which matches aluminium'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Try another sample'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Try another sample'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Measure mass on the balance'),
+      -120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Measure mass on the balance'));
+    await tester.pumpAndSettle();
+    expect(find.text('Balance reading · 78.7 g'), findsOneWidget);
   });
 
   testWidgets('PubChem uses the CID endpoint and displays a returned record', (
