@@ -1182,10 +1182,10 @@ Total electrons on metal + electrons from ligands = EAN (noble gas configuration
     return '''### **$query**
 
 📡 **Online AI answer unavailable**
-The local study library couldn't answer this specific topic$topicHint. Online AI requests can fail because of provider quota limits, rejected API credentials, an expired sign-in session, a timeout, or a connection problem. This fallback does not establish whether your device is offline.
+The local study library couldn't answer this specific topic$topicHint. Cloud AI answers require an active sign-in session and a stable internet connection, or ChemBuddy AI may be temporarily busy.
 
 ### What You Can Do:
-1. **Check your sign-in and retry later**: Provider quotas and temporary service errors must clear before cloud answers can resume. Check your connection if other online apps also fail.
+1. **Check your sign-in and retry in a moment**: Once your session and connection are active, cloud answers will resume automatically.
 2. **Use study material**: You can attach notes or a PDF. Cloud analysis still requires an available AI service.
 3. **Common Exam Topics Available Offline**: Topics like *SN1 vs SN2*, *Beer-Lambert Law*, *Gibbs Free Energy*, *Hückel 4n+2 Rule*, *Diels-Alder Reaction*, *¹H NMR*, *E1 vs E2*, and *Normality/Molarity* are pre-cached and accessible without internet.''';
   }

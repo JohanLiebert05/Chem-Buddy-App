@@ -130,7 +130,8 @@ class _InorganicLessonScreenState extends State<InorganicLessonScreen> {
     final colors = Theme.of(context).colorScheme;
     final l = widget.lesson;
 
-    return OrganicStudyBackground(
+    return ChemistrySectionBackground(
+      theme: ChemistrySectionTheme.inorganic,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(

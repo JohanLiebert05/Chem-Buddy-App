@@ -41,11 +41,11 @@ class _ChemBuddyLogoState extends State<ChemBuddyLogo>
     super.initState();
     _ambientController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 9000),
+      duration: const Duration(milliseconds: 10500),
     );
     _introController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1150),
+      duration: const Duration(milliseconds: 1950),
       value: widget.playLaunchIntro ? 0.0 : 1.0,
     );
   }

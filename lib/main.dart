@@ -40,7 +40,24 @@ Future<void> main() async {
     return true;
   };
 
-  runApp(const ChemBuddyBootstrap());
+  // Resolve saved appearance mode before first frame so the launch splash
+  // matches the app theme from frame 1 (never flashing light + dark together).
+  ThemeMode initialThemeMode = ThemeMode.dark;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final saved =
+        prefs.getStringList('appearance.v2') ??
+        prefs.getStringList('appearance.v1');
+    if (saved != null && saved.length == 3) {
+      final modeName = saved[2];
+      initialThemeMode = ThemeMode.values.firstWhere(
+        (m) => m.name == modeName,
+        orElse: () => ThemeMode.dark,
+      );
+    }
+  } catch (_) {}
+
+  runApp(ChemBuddyBootstrap(initialThemeMode: initialThemeMode));
 }
 
 Future<Widget> initializeChemBuddy() async {
@@ -91,10 +108,12 @@ class ChemBuddyBootstrap extends StatefulWidget {
   const ChemBuddyBootstrap({
     super.key,
     this.initialize = initializeChemBuddy,
-    this.minSplashDuration = const Duration(milliseconds: 1650),
+    this.minSplashDuration = const Duration(milliseconds: 2600),
+    this.initialThemeMode = ThemeMode.dark,
   });
   final Future<Widget> Function() initialize;
   final Duration minSplashDuration;
+  final ThemeMode initialThemeMode;
 
   @override
   State<ChemBuddyBootstrap> createState() => _ChemBuddyBootstrapState();
@@ -111,11 +130,11 @@ class _ChemBuddyBootstrapState extends State<ChemBuddyBootstrap>
     super.initState();
     _wordmarkController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 1050),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        Future<void>.delayed(const Duration(milliseconds: 220), () {
+        Future<void>.delayed(const Duration(milliseconds: 340), () {
           if (mounted) _wordmarkController.forward();
         });
       }
@@ -150,7 +169,12 @@ class _ChemBuddyBootstrapState extends State<ChemBuddyBootstrap>
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final isDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final isDark = switch (widget.initialThemeMode) {
+      ThemeMode.dark => true,
+      ThemeMode.light => false,
+      ThemeMode.system =>
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+    };
     const seed = Color(0xFF5046E5);
     final scheme = ColorScheme.fromSeed(
       seedColor: seed,

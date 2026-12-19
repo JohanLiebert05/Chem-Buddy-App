@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/seed_data.dart';
@@ -199,44 +202,53 @@ class AppController extends Notifier<AppState> {
   }
 
   Future<void> _syncAndReschedule(AppState current) async {
-    await _repo.sync.flush();
-    final localStore = _repo.store;
-    final smartCards = localStore
-        .all(localStore.smartCards)
-        .map(SmartFlashcard.fromJson)
-        .toList();
-    final flashcardSets = localStore
-        .all(localStore.smartSets)
-        .map(SmartFlashcardSet.fromJson)
-        .toList();
-
-    // Map subject attendance stats by id, code, and name for precise notification banter
-    final Map<String, SubjectAttendanceStats> subjectStats = {};
-    for (final s in current.subjects) {
-      final stats = _repo.statsFor(s.id);
-      subjectStats[s.id] = stats;
-      if (s.code.trim().isNotEmpty) {
-        subjectStats[s.code.trim().toUpperCase()] = stats;
-      }
-      if (s.name.trim().isNotEmpty) {
-        subjectStats[s.name.trim().toUpperCase()] = stats;
-      }
+    try {
+      await _repo.sync.flush();
+    } catch (e) {
+      debugPrint('[AppController] Background sync flush skipped: $e');
     }
-    final overallStats = _repo.overallStats();
 
-    await NotificationService.instance.resync(
-      prefs: current.profile.loggedIn
-          ? current.notificationPrefs
-          : current.notificationPrefs.copyWith(enabled: false),
-      entries: current.entries,
-      events: current.events,
-      reminders: current.reminders,
-      subjects: current.subjects,
-      flashcardSets: flashcardSets,
-      smartCards: smartCards,
-      subjectStats: subjectStats,
-      overallStats: overallStats,
-    );
+    try {
+      final localStore = _repo.store;
+      final smartCards = localStore
+          .all(localStore.smartCards)
+          .map(SmartFlashcard.fromJson)
+          .toList();
+      final flashcardSets = localStore
+          .all(localStore.smartSets)
+          .map(SmartFlashcardSet.fromJson)
+          .toList();
+
+      // Map subject attendance stats by id, code, and name for precise notification banter
+      final Map<String, SubjectAttendanceStats> subjectStats = {};
+      for (final s in current.subjects) {
+        final stats = _repo.statsFor(s.id);
+        subjectStats[s.id] = stats;
+        if (s.code.trim().isNotEmpty) {
+          subjectStats[s.code.trim().toUpperCase()] = stats;
+        }
+        if (s.name.trim().isNotEmpty) {
+          subjectStats[s.name.trim().toUpperCase()] = stats;
+        }
+      }
+      final overallStats = _repo.overallStats();
+
+      await NotificationService.instance.resync(
+        prefs: current.profile.loggedIn
+            ? current.notificationPrefs
+            : current.notificationPrefs.copyWith(enabled: false),
+        entries: current.entries,
+        events: current.events,
+        reminders: current.reminders,
+        subjects: current.subjects,
+        flashcardSets: flashcardSets,
+        smartCards: smartCards,
+        subjectStats: subjectStats,
+        overallStats: overallStats,
+      );
+    } catch (e) {
+      debugPrint('[AppController] Notification resync skipped: $e');
+    }
   }
 
   Future<void> saveProfile(UserProfile profile) async {
@@ -415,9 +427,18 @@ class AppController extends Notifier<AppState> {
 
   bool hasCompletedTutorial() => _repo.hasCompletedTutorial();
 
+  int tutorialStep() => _repo.tutorialStep();
+
+  Future<void> setTutorialStep(int step) async {
+    await _repo.setTutorialStep(step);
+  }
+
   Future<void> setTutorialCompleted(bool completed) async {
     await _repo.setTutorialCompleted(completed);
-    await reload();
+    final next = _snapshot();
+    state = next;
+    ref.read(_analyticsEpochProvider.notifier).state++;
+    unawaited(_syncAndReschedule(next));
   }
 
   Future<void> savePdfSummary(PdfSummary summary) async {

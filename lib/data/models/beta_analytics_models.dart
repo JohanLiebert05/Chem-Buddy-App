@@ -2,18 +2,18 @@
 class AppVersionConfig {
   const AppVersionConfig._();
 
-  static const String versionName = '3.9.8';
-  static const int buildNumber = 42;
+  static const String versionName = '3.9.9';
+  static const int buildNumber = 43;
   static const bool isBeta = true;
   static const String packageName = 'com.chembuddy.chem_buddy';
 
   static const List<String> releaseNotes = [
-    'Apple-inspired Liquid Glass UI with responsive desktop rail & frosted mobile capsule navigation.',
-    'New 3D animated crystal lattice ChemBuddy logo & smooth launch splash animation.',
-    'Google Drive / Edge-inspired PDF Viewer with thumbnails, outline, search, zoom, rotation & persistent notes.',
-    'Intelligent Smart Flashcards with 8 chemistry formats, 6 study modes, real analytics & Delete Older Flashcards.',
-    'ChemBuddy Exam Intelligence: upload past PYQs, analyze trends, predict probable questions & export exam PDFs (2/day beta limit).',
-    'Basics of Inorganic Chemistry (60 levels + CFSE/18e-/Wade workbench) & India Regional Newsletter.',
+    'Premium translucent interface with adaptive navigation and refined visual effects.',
+    'Animated 3D crystal lattice ChemBuddy emblem with a smoother launch sequence.',
+    'Advanced PDF Study Viewer with page thumbnails, document outline, search, zoom, rotation, and persistent notes.',
+    'Intelligent Smart Flashcards with 8 chemistry formats, 6 study modes, spaced-repetition analytics, and cleanup tools.',
+    'ChemBuddy Exam Intelligence: analyze past question papers, identify recurring topics, and export practice exam PDFs.',
+    'Basics of Inorganic Chemistry (60 levels with CFSE, 18-electron, and Wade workbenches) plus ChemBuddy Journal.',
   ];
 
   static const List<String> knownIssues = [

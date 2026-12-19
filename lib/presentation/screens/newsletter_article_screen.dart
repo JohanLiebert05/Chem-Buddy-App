@@ -69,7 +69,8 @@ class NewsletterNewsArticleScreen extends StatelessWidget {
     final related = NewsletterService.relatedTo(item, allNews);
     final dateStr = DateFormat.yMMMd().format(item.published);
 
-    return OrganicStudyBackground(
+    return ChemistrySectionBackground(
+      theme: ChemistrySectionTheme.journal,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
@@ -108,31 +109,14 @@ class NewsletterNewsArticleScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
               children: [
-                // Hero visual: publisher thumbnail with bundled category photo fallback
-                if (item.imageUrl != null && item.imageUrl!.startsWith('http'))
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: Image.network(
-                        item.imageUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => NewsletterHeroArt(
-                          seed: item.category,
-                          label: item.category,
-                          imageAsset: NewsletterHeroArt.assetForNewsCategory(item.category),
-                          height: 220,
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  NewsletterHeroArt(
-                    seed: item.category,
-                    label: item.category,
-                    imageAsset: NewsletterHeroArt.assetForNewsCategory(item.category),
-                    height: 220,
-                  ),
+                // High-clarity hero visual with low-res thumbnail protection
+                NewsletterArticleImage(
+                  imageUrl: item.imageUrl,
+                  category: item.category,
+                  label: item.category,
+                  height: 224,
+                  featured: true,
+                ),
                 const SizedBox(height: 18),
                 Wrap(
                   spacing: 8,
@@ -326,7 +310,8 @@ class NewsletterCuriousArticleScreen extends StatelessWidget {
           )
         : '';
 
-    return OrganicStudyBackground(
+    return ChemistrySectionBackground(
+      theme: ChemistrySectionTheme.curious,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(

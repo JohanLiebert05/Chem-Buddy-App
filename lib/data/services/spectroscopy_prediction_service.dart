@@ -139,7 +139,7 @@ class SpectroscopyPredictionService {
         return parse(
           response['text'] as String,
           request,
-          model: response['model']?.toString() ?? 'Gemini',
+          model: response['model']?.toString() ?? 'ChemBuddy AI',
           keyIndexUsed: (response['key_index'] as num?)?.toInt() ?? 0,
           totalKeys: (response['total_keys'] as num?)?.toInt() ?? 0,
         );
@@ -156,7 +156,7 @@ class SpectroscopyPredictionService {
   static SpectroscopyPrediction parse(
     String text,
     SpectroscopyPredictionRequest request, {
-    String model = 'Gemini',
+    String model = 'ChemBuddy AI',
     int keyIndexUsed = 0,
     int totalKeys = 0,
   }) {

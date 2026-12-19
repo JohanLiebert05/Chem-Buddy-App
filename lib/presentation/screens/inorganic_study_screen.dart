@@ -111,7 +111,8 @@ class _InorganicStudyScreenState extends State<InorganicStudyScreen> {
     final weak = _progress.weakLessons;
     final resume = _progress.session;
 
-    return OrganicStudyBackground(
+    return ChemistrySectionBackground(
+      theme: ChemistrySectionTheme.inorganic,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(

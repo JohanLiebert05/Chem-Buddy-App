@@ -140,7 +140,8 @@ class _CuriousTopicScreenState extends State<CuriousTopicScreen> {
       foreground: hex(colors.onSurface),
       background: hex(colors.surfaceContainerLow),
     );
-    return OrganicStudyBackground(
+    return ChemistrySectionBackground(
+      theme: ChemistrySectionTheme.curious,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(

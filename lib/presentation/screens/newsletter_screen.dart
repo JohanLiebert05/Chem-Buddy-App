@@ -56,6 +56,9 @@ class _NewsletterScreenState extends State<NewsletterScreen>
   String _curiousTag = 'All';
   String _indiaCategory = 'All';
   String _query = '';
+  int _newsVisibleCount = 8;
+  int _curiousVisibleCount = 8;
+  int _indiaVisibleCount = 6;
 
   bool _loadingNews = true;
   bool _loadingIndia = true;
@@ -408,7 +411,10 @@ class _NewsletterScreenState extends State<NewsletterScreen>
     final colors = Theme.of(context).colorScheme;
     final todayLabel = DateFormat.yMMMMd().format(DateTime.now());
 
-    return OrganicStudyBackground(
+    return ChemistrySectionBackground(
+      theme: _tab == _NewsletterTab.curious
+          ? ChemistrySectionTheme.curious
+          : ChemistrySectionTheme.journal,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
@@ -448,6 +454,8 @@ class _NewsletterScreenState extends State<NewsletterScreen>
                     child: RefreshIndicator(
                       onRefresh: () => _fetchNews(force: true),
                       child: ListView(
+                        cacheExtent: 650,
+                        addRepaintBoundaries: true,
                         padding: const EdgeInsets.fromLTRB(20, 10, 20, 44),
                         children: [
                           // Editorial Masthead
@@ -706,7 +714,10 @@ class _NewsletterScreenState extends State<NewsletterScreen>
                                           selected: _newsCategory == cat,
                                           onSelected: (_) {
                                             AppHaptics.selection();
-                                            setState(() => _newsCategory = cat);
+                                            setState(() {
+                                              _newsCategory = cat;
+                                              _newsVisibleCount = 8;
+                                            });
                                           },
                                         ),
                                       ),
@@ -814,7 +825,10 @@ class _NewsletterScreenState extends State<NewsletterScreen>
                     selected: _curiousTag == tag,
                     onSelected: (_) {
                       AppHaptics.selection();
-                      setState(() => _curiousTag = tag);
+                      setState(() {
+                        _curiousTag = tag;
+                        _curiousVisibleCount = 8;
+                      });
                     },
                   ),
               ],
@@ -827,19 +841,37 @@ class _NewsletterScreenState extends State<NewsletterScreen>
               title: 'No CURIOUS reads match your filter',
               message: 'Try clearing your search keyword or switching to the All tag.',
             )
-          else
+          else ...[
             _ResponsiveGrid(
               wide: wide,
               children: [
-                for (final read in curiousList)
-                  _CuriousArticleCard(
-                    read: read,
-                    saved: _bookmarks.isSaved(read.id),
-                    onSave: () => _bookmarks.toggle(read.id),
-                    onTap: () => _openCurious(read),
+                for (final read in curiousList.take(_curiousVisibleCount))
+                  RepaintBoundary(
+                    child: _CuriousArticleCard(
+                      read: read,
+                      saved: _bookmarks.isSaved(read.id),
+                      onSave: () => _bookmarks.toggle(read.id),
+                      onTap: () => _openCurious(read),
+                    ),
                   ),
               ],
             ),
+            if (curiousList.length > _curiousVisibleCount) ...[
+              const SizedBox(height: 14),
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    AppHaptics.selection();
+                    setState(() => _curiousVisibleCount += 8);
+                  },
+                  icon: const Icon(Icons.expand_more_rounded, size: 18),
+                  label: Text(
+                    'Load more CURIOUS reads (${curiousList.length - _curiousVisibleCount} remaining)',
+                  ),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -882,7 +914,10 @@ class _NewsletterScreenState extends State<NewsletterScreen>
                     selected: _indiaCategory == cat,
                     onSelected: (_) {
                       AppHaptics.selection();
-                      setState(() => _indiaCategory = cat);
+                      setState(() {
+                        _indiaCategory = cat;
+                        _indiaVisibleCount = 6;
+                      });
                     },
                   ),
               ],
@@ -938,27 +973,45 @@ class _NewsletterScreenState extends State<NewsletterScreen>
               title: 'No regional Indian stories match this filter',
               message: 'Switch categories or browse the verified Indian journals below.',
             )
-          else
+          else ...[
             _ResponsiveGrid(
               wide: wide,
               children: [
-                for (final item in indiaList.take(8))
-                  _NewsArticleCard(
-                    item: item,
-                    saved: _bookmarks.isSaved(item.id),
-                    onSave: () => _bookmarks.toggle(item.id),
-                    onTap: () => Navigator.push<void>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => NewsletterNewsArticleScreen(
-                          item: item,
-                          allNews: _allIndiaNews,
+                for (final item in indiaList.take(_indiaVisibleCount))
+                  RepaintBoundary(
+                    child: _NewsArticleCard(
+                      item: item,
+                      saved: _bookmarks.isSaved(item.id),
+                      onSave: () => _bookmarks.toggle(item.id),
+                      onTap: () => Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => NewsletterNewsArticleScreen(
+                            item: item,
+                            allNews: _allIndiaNews,
+                          ),
                         ),
                       ),
                     ),
                   ),
               ],
             ),
+            if (indiaList.length > _indiaVisibleCount) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    AppHaptics.selection();
+                    setState(() => _indiaVisibleCount += 6);
+                  },
+                  icon: const Icon(Icons.expand_more_rounded, size: 18),
+                  label: Text(
+                    'Load more India stories (${indiaList.length - _indiaVisibleCount} remaining)',
+                  ),
+                ),
+              ),
+            ],
+          ],
           const SizedBox(height: 18),
           Text(
             'INDIAN JOURNALS & RESEARCH PORTALS',
@@ -988,7 +1041,13 @@ class _NewsletterScreenState extends State<NewsletterScreen>
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              Image.asset(j.assetPath, fit: BoxFit.cover),
+                              Image.asset(
+                                j.assetPath,
+                                fit: BoxFit.cover,
+                                cacheWidth: NewsletterHeroArt.computeCacheWidth(context),
+                                gaplessPlayback: true,
+                                filterQuality: FilterQuality.medium,
+                              ),
                               DecoratedBox(
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
@@ -1224,19 +1283,37 @@ class _NewsletterScreenState extends State<NewsletterScreen>
             title: 'No news stories match this filter',
             message: 'Try switching categories or clearing your search.',
           )
-        else
+        else ...[
           _ResponsiveGrid(
             wide: wide,
             children: [
-              for (final item in newsList)
-                _NewsArticleCard(
-                  item: item,
-                  saved: _bookmarks.isSaved(item.id),
-                  onSave: () => _bookmarks.toggle(item.id),
-                  onTap: () => _openNews(item),
+              for (final item in newsList.take(_newsVisibleCount))
+                RepaintBoundary(
+                  child: _NewsArticleCard(
+                    item: item,
+                    saved: _bookmarks.isSaved(item.id),
+                    onSave: () => _bookmarks.toggle(item.id),
+                    onTap: () => _openNews(item),
+                  ),
                 ),
             ],
           ),
+          if (newsList.length > _newsVisibleCount) ...[
+            const SizedBox(height: 14),
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  AppHaptics.selection();
+                  setState(() => _newsVisibleCount += 8);
+                },
+                icon: const Icon(Icons.expand_more_rounded, size: 18),
+                label: Text(
+                  'Load more stories (${newsList.length - _newsVisibleCount} remaining)',
+                ),
+              ),
+            ),
+          ],
+        ],
       ],
     );
   }
@@ -1412,30 +1489,13 @@ class _FeaturedNewsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (item.imageUrl != null && item.imageUrl!.startsWith('http'))
-            ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: AspectRatio(
-                aspectRatio: 16 / 8,
-                child: Image.network(
-                  item.imageUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => NewsletterHeroArt(
-                    seed: item.category,
-                    label: 'Featured · ${item.category}',
-                    imageAsset: NewsletterHeroArt.assetForNewsCategory(item.category),
-                    height: 184,
-                  ),
-                ),
-              ),
-            )
-          else
-            NewsletterHeroArt(
-              seed: item.category,
-              label: 'Featured · ${item.category}',
-              imageAsset: NewsletterHeroArt.assetForNewsCategory(item.category),
-              height: 184,
-            ),
+          NewsletterArticleImage(
+            imageUrl: item.imageUrl,
+            category: item.category,
+            label: 'Featured · ${item.category}',
+            height: 192,
+            featured: true,
+          ),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -1608,30 +1668,12 @@ class _NewsArticleCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (item.imageUrl != null && item.imageUrl!.startsWith('http'))
-            ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Image.network(
-                  item.imageUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => NewsletterHeroArt(
-                    seed: item.category,
-                    label: item.category,
-                    imageAsset: NewsletterHeroArt.assetForNewsCategory(item.category),
-                    height: 140,
-                  ),
-                ),
-              ),
-            )
-          else
-            NewsletterHeroArt(
-              seed: item.category,
-              label: item.category,
-              imageAsset: NewsletterHeroArt.assetForNewsCategory(item.category),
-              height: 140,
-            ),
+          NewsletterArticleImage(
+            imageUrl: item.imageUrl,
+            category: item.category,
+            label: item.category,
+            height: 152,
+          ),
           const SizedBox(height: 10),
           Row(
             children: [

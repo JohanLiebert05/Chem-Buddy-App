@@ -683,11 +683,36 @@ class ChemRepository {
 
   // --- Tutorial & First-Time Onboarding State ---
   bool hasCompletedTutorial() {
-    return store.appTutorialState.get('completed', defaultValue: false) as bool;
+    try {
+      return store.appTutorialState.get('completed', defaultValue: false) ==
+          true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  int tutorialStep() {
+    try {
+      final raw = store.appTutorialState.get('step', defaultValue: 0);
+      return raw is int ? raw : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> setTutorialStep(int step) async {
+    await store.appTutorialState.put('step', step);
   }
 
   Future<void> setTutorialCompleted(bool completed) async {
     await store.appTutorialState.put('completed', completed);
+    if (completed) {
+      await store.appTutorialState.put('step', 0);
+      await store.appTutorialState.put(
+        'completed_at',
+        DateTime.now().toIso8601String(),
+      );
+    }
   }
 
   // --- PDF Study Persistence ---

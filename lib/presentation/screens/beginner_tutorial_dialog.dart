@@ -21,9 +21,17 @@ class BeginnerTutorialDialog extends ConsumerStatefulWidget {
 
 class _BeginnerTutorialDialogState
     extends ConsumerState<BeginnerTutorialDialog> {
-  final _controller = PageController();
+  late final PageController _controller;
   int _step = 0;
   bool _finishing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = ref.read(appControllerProvider.notifier).tutorialStep();
+    _step = saved.clamp(0, _slides.length - 1);
+    _controller = PageController(initialPage: _step);
+  }
   static const _slides = [
     _TourSlide(
       'Welcome to ChemBuddy',
@@ -249,7 +257,12 @@ class _BeginnerTutorialDialogState
               Expanded(
                 child: PageView(
                   controller: _controller,
-                  onPageChanged: (index) => setState(() => _step = index),
+                  onPageChanged: (index) {
+                    setState(() => _step = index);
+                    ref
+                        .read(appControllerProvider.notifier)
+                        .setTutorialStep(index);
+                  },
                   children: [
                     for (final slide in _slides) _TourSlideView(slide: slide),
                   ],
