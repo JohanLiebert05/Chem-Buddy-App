@@ -20,6 +20,8 @@ class SpectroscopyStructureSvg {
     SpectroscopyCompoundEntry compound, {
     String foreground = '#243244',
     String background = '#FFFFFF',
+    Set<int> highlightedAtomIndices = const {},
+    String highlightColor = '#F59E0B',
   }) {
     try {
       final raw = SmilesSvgGenerator.parseSmilesToGraph(compound.smiles);
@@ -147,7 +149,13 @@ class SpectroscopyStructureSvg {
         ),
       );
       return SpectroscopyStructureDepiction(
-        svg: _render(graph, foreground, background),
+        svg: _render(
+          graph,
+          foreground,
+          background,
+          highlightedAtomIndices,
+          highlightColor,
+        ),
         graph: graph,
       );
     } catch (_) {
@@ -161,6 +169,8 @@ class SpectroscopyStructureSvg {
     ChemicalGraph graph,
     String foreground,
     String background,
+    Set<int> highlightedAtomIndices,
+    String highlightColor,
   ) {
     final bounds = graph.getBounds();
     final rings = SpectroscopyGraphLayout.rings(graph);
@@ -177,6 +187,16 @@ class SpectroscopyStructureSvg {
     b.writeln(
       '<title>Molecular structure</title><desc>${SpectrumSvgRenderer.escape(graph.smiles)}</desc><rect width="600" height="290" rx="16" fill="$background"/>',
     );
+    if (highlightedAtomIndices.isNotEmpty) {
+      for (final idx in highlightedAtomIndices) {
+        if (idx >= 0 && idx < graph.atoms.length) {
+          final a = graph.atoms[idx];
+          b.writeln(
+            '<circle cx="${x(a).toStringAsFixed(1)}" cy="${y(a).toStringAsFixed(1)}" r="20" fill="$highlightColor" fill-opacity="0.28" stroke="$highlightColor" stroke-width="2.2"/>',
+          );
+        }
+      }
+    }
     for (final bond in graph.bonds) {
       final a = graph.getAtom(bond.atom1Id)!;
       final c = graph.getAtom(bond.atom2Id)!;

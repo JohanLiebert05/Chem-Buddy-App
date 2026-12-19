@@ -104,5 +104,30 @@ This represents the classic hydride transfer disproportionation.
         expect(find.byType(ChemistryMarkdownView), findsOneWidget);
       },
     );
+
+    testWidgets(
+      '4. Converts HTML sub/sup tags and keeps inline rate equations on-line',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: ChemistryMarkdownView(
+                text:
+                    r'- **Kinetics:** S<sub>N</sub>1 is unimolecular (Rate = $k[\text{Substrate}]$), while S<sub>N</sub>2 is bimolecular with Fe<sup>3+</sup>.',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('<sub>'), findsNothing);
+        expect(find.textContaining('</sub>'), findsNothing);
+        expect(find.textContaining('<sup>'), findsNothing);
+        expect(find.textContaining('Sₙ1'), findsOneWidget);
+        expect(find.textContaining('Sₙ2'), findsOneWidget);
+        expect(find.textContaining('Fe³⁺'), findsOneWidget);
+        expect(find.textContaining('k[Substrate]'), findsOneWidget);
+      },
+    );
   });
 }

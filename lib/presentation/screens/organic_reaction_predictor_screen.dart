@@ -98,7 +98,21 @@ class _OrganicReactionPredictorScreenState
     if (widget.initialReactantsSmiles != null) {
       _reactantsController.text = widget.initialReactantsSmiles!;
     }
+    // Editing the substrate or reagent means the user wants a fresh prediction,
+    // not the previously clicked catalog template.
+    _reactantsController.addListener(_clearCatalogLock);
+    _reagentsController.addListener(_clearCatalogLock);
     _loadCuratedReactions();
+  }
+
+  String _lastCatalogReactants = '';
+  String _lastCatalogReagents = '';
+  void _clearCatalogLock() {
+    if (_selectedCatalogReaction == null) return;
+    if (_reactantsController.text != _lastCatalogReactants ||
+        _reagentsController.text != _lastCatalogReagents) {
+      _selectedCatalogReaction = null;
+    }
   }
 
   @override
@@ -131,7 +145,9 @@ class _OrganicReactionPredictorScreenState
       if (rxn.examples.isNotEmpty) {
         final ex = rxn.examples.first;
         _reactantsController.text = ex.reactantSmiles;
-        _reagentsController.text = ex.reagentName;
+        _reagentsController.text = ex.reagentName.isNotEmpty
+            ? ex.reagentName
+            : (ex.reagentSmiles.isNotEmpty ? ex.reagentSmiles : rxn.conditions);
         _solventController.text = ex.solvent.isNotEmpty
             ? ex.solvent
             : rxn.solvent;
@@ -143,6 +159,8 @@ class _OrganicReactionPredictorScreenState
         _solventController.text = rxn.solvent;
         _temperatureController.text = rxn.temperature;
       }
+      _lastCatalogReactants = _reactantsController.text;
+      _lastCatalogReagents = _reagentsController.text;
     });
     _predictReaction();
   }
@@ -258,7 +276,10 @@ class _OrganicReactionPredictorScreenState
 
     return ReactionMatchResult(
       isMatched: true,
-      confidence: ReactionConfidence.high,
+      confidence: ReactionConfidence.moderate,
+      isAiFallback: true,
+      selectivityRationale: aiPred.pedagogy?.regioselectivityRule ?? '',
+      stereochemicalOutcome: aiPred.majorProduct?.stereochemistry ?? '',
       reaction: dynamicReaction,
       majorProductSmiles: aiPred.majorProduct?.smiles ?? '',
       majorProductName: aiPred.majorProduct?.name ?? 'Major Product',
@@ -297,10 +318,12 @@ class _OrganicReactionPredictorScreenState
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         height: MediaQuery.of(context).size.height * 0.8,
-        decoration: const BoxDecoration(
-          color: Color(0xFF0F172A),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(top: BorderSide(color: Color(0xFF1E293B))),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(
+            top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          ),
         ),
         child: Column(
           children: [
@@ -309,7 +332,7 @@ class _OrganicReactionPredictorScreenState
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: const Color(0xFF334155),
+                color: Theme.of(context).colorScheme.outlineVariant,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -317,27 +340,30 @@ class _OrganicReactionPredictorScreenState
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.menu_book_rounded,
-                    color: Color(0xFF38BDF8),
+                    color: Theme.of(context).colorScheme.primary,
                     size: 22,
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    'Curated MSc Reactions (35)',
-                    style: TextStyle(
-                      color: AppColors.readableText(context, Color(0xFFF8FAFC)),
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      'Curated MSc Reactions (${_allCuratedReactions.length})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   SpringPress(
                     child: IconButton(
                       onPressed: () => Navigator.of(ctx).pop(),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
-                        color: Color(0xFF94A3B8),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -361,7 +387,7 @@ class _OrganicReactionPredictorScreenState
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E293B).withValues(alpha: 0.6),
+                          color: Theme.of(context).colorScheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: const Color(0xFF334155)),
                         ),
@@ -591,9 +617,9 @@ class _OrganicReactionPredictorScreenState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF1E293B)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.3),
@@ -666,7 +692,7 @@ class _OrganicReactionPredictorScreenState
                 color: AppColors.readableText(context, Color(0xFF475569)),
               ),
               filled: true,
-              fillColor: const Color(0xFF1E293B).withValues(alpha: 0.6),
+              fillColor: Theme.of(context).colorScheme.surfaceContainer,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: const BorderSide(color: Color(0xFF334155)),
@@ -712,7 +738,7 @@ class _OrganicReactionPredictorScreenState
                 color: AppColors.readableText(context, Color(0xFF475569)),
               ),
               filled: true,
-              fillColor: const Color(0xFF1E293B).withValues(alpha: 0.6),
+              fillColor: Theme.of(context).colorScheme.surfaceContainer,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: const BorderSide(color: Color(0xFF334155)),
@@ -756,7 +782,7 @@ class _OrganicReactionPredictorScreenState
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1E293B),
+                        color: Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: const Color(0xFF334155)),
                       ),
@@ -819,7 +845,7 @@ class _OrganicReactionPredictorScreenState
                           fontSize: 12,
                         ),
                         filled: true,
-                        fillColor: const Color(0xFF1E293B)
+                        fillColor: Theme.of(context).colorScheme.surfaceContainer
                             .withValues(alpha: 0.6),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -868,7 +894,7 @@ class _OrganicReactionPredictorScreenState
                           fontSize: 12,
                         ),
                         filled: true,
-                        fillColor: const Color(0xFF1E293B)
+                        fillColor: Theme.of(context).colorScheme.surfaceContainer
                             .withValues(alpha: 0.6),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -919,21 +945,62 @@ class _OrganicReactionPredictorScreenState
     );
   }
 
+  List<Widget> _detailLines(ReactionMatchResult r) {
+    Widget line(String label, String text, Color color) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$label  ',
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+              ),
+            ),
+            TextSpan(
+              text: text,
+              style: const TextStyle(
+                color: Color(0xFFCBD5E1),
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return [
+      if (r.selectivityRationale.isNotEmpty)
+        line('WHY THIS PRODUCT', r.selectivityRationale, const Color(0xFF38BDF8)),
+      if (r.minorProducts.isNotEmpty)
+        line('MINOR PRODUCTS', r.minorProducts.join(' · '), const Color(0xFFF59E0B)),
+      if (r.byproducts.isNotEmpty)
+        line('BYPRODUCTS', r.byproducts.join(' · '), const Color(0xFF94A3B8)),
+      if (r.stereochemicalOutcome.isNotEmpty)
+        line('STEREOCHEMISTRY', r.stereochemicalOutcome, const Color(0xFF10B981)),
+    ];
+  }
+
   Widget _buildPredictionResultCard(ReactionMatchResult result) {
     final rxn = result.reaction!;
     final isHighConf = result.confidence == ReactionConfidence.high;
-    final confColor = isHighConf
-        ? const Color(0xFF10B981)
-        : const Color(0xFFF59E0B);
-    final confText = isHighConf
-        ? 'High (Deterministic Curated Match)'
-        : 'Moderate (Functional Group Match)';
+    final confColor = result.isAiFallback
+        ? const Color(0xFF8B5CF6)
+        : (isHighConf ? const Color(0xFF10B981) : const Color(0xFFF59E0B));
+    final confText = result.isAiFallback
+        ? 'AI-generated — verify before relying on it'
+        : (isHighConf
+              ? 'High (Rule-based, substrate-aware)'
+              : 'Moderate (Functional Group Match)');
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF1E293B)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.3),
@@ -948,8 +1015,12 @@ class _OrganicReactionPredictorScreenState
           // Header: Reaction Title & Confidence Badge
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFF1E293B))),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1050,9 +1121,11 @@ class _OrganicReactionPredictorScreenState
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B).withValues(alpha: 0.5),
+                color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF334155)),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1129,6 +1202,7 @@ class _OrganicReactionPredictorScreenState
                       ),
                     ),
                   ],
+                  ..._detailLines(result),
                 ],
               ),
             ),

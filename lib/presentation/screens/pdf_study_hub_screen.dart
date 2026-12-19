@@ -289,7 +289,7 @@ class _PdfStudyHubScreenState extends ConsumerState<PdfStudyHubScreen>
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF18122B).withValues(alpha: 0.92),
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
                   border: Border(
                     bottom: BorderSide(
                       color: Theme.of(context).colorScheme.outlineVariant,
@@ -682,15 +682,19 @@ class _PdfStudyHubScreenState extends ConsumerState<PdfStudyHubScreen>
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Text(
-                        'Extracted Document Pages',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                          color: Theme.of(context).colorScheme.onSurface,
+                      Expanded(
+                        child: Text(
+                          'Extracted Document Pages',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,

@@ -72,19 +72,24 @@ class SupabaseService {
     String registerNumber,
     String password,
   ) async {
-    final email =
-        '${registerNumber.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')}@chembuddy.local';
+    final normalized = registerNumber
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    if (normalized.isEmpty) {
+      throw ArgumentError('Register number must contain letters or digits.');
+    }
+    final email = '$normalized@chembuddy.local';
     final res = await client?.auth.signUp(
       email: email,
       password: password,
-      data: {'full_name': fullName, 'register_number': registerNumber},
+      data: {'full_name': fullName.trim(), 'register_number': registerNumber.trim()},
     );
     final user = res?.user;
-    if (user != null) {
+    if (user != null && userId != null) {
       await upsert('profiles', {
         'id': user.id,
-        'register_number': registerNumber,
-        'full_name': fullName,
+        'register_number': registerNumber.trim(),
+        'full_name': fullName.trim(),
       });
     }
     return res;

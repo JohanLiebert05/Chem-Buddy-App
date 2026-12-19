@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// Staggered fade + slight rise for the home dashboard. Caps delay so long lists stay snappy.
+import 'expressive_motion.dart';
+
+/// Staggered fade + gentle iOS-style rise for dashboard sections.
+/// Drops Opacity and Transform layers completely once settled for zero idle GPU cost.
 class FadeSlideIn extends StatelessWidget {
   const FadeSlideIn({super.key, required this.index, required this.child});
 
@@ -10,16 +13,19 @@ class FadeSlideIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
-    final delay = (index * 20).clamp(0, 100);
+    final delay = (index * 18).clamp(0, 90);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 220 + delay),
-      curve: Curves.easeOutCubic,
+      duration: Duration(milliseconds: 280 + delay),
+      curve: kExpressiveCurve,
       builder: (context, value, child) {
+        if (value >= 0.999) {
+          return child!;
+        }
         return Opacity(
-          opacity: value,
+          opacity: value.clamp(0.0, 1.0),
           child: Transform.translate(
-            offset: Offset(0, 8 * (1 - value)),
+            offset: Offset(0, 10 * (1 - value)),
             child: child,
           ),
         );
@@ -29,6 +35,7 @@ class FadeSlideIn extends StatelessWidget {
   }
 }
 
+/// Lazy viewport-built dashboard list so offscreen cards do not stall frame 1.
 class AnimatedDashboardList extends StatelessWidget {
   const AnimatedDashboardList({
     super.key,
@@ -41,12 +48,10 @@ class AnimatedDashboardList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return ListView.builder(
       padding: padding,
-      children: [
-        for (var i = 0; i < children.length; i++)
-          FadeSlideIn(index: i, child: children[i]),
-      ],
+      itemCount: children.length,
+      itemBuilder: (context, i) => FadeSlideIn(index: i, child: children[i]),
     );
   }
 }

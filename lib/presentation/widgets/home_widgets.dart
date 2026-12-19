@@ -23,6 +23,7 @@ class StudyPrioritiesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final hasPriorities = weakTopics.isNotEmpty || moderateTopics.isNotEmpty;
 
     return GlowCard(
@@ -32,26 +33,24 @@ class StudyPrioritiesCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color:
-                      (weakTopics.isNotEmpty
-                              ? AppColors.adaptive(
-                                  context,
-                                  AppColors.statusDanger,
-                                )
-                              : Theme.of(context).colorScheme.primary)
-                          .withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
+                  color: weakTopics.isNotEmpty
+                      ? AppColors.adaptive(
+                          context,
+                          AppColors.statusDanger,
+                        ).withValues(alpha: 0.12)
+                      : colors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   weakTopics.isNotEmpty
-                      ? Icons.warning_amber_rounded
+                      ? Icons.flag_rounded
                       : Icons.task_alt_rounded,
                   color: weakTopics.isNotEmpty
                       ? AppColors.adaptive(context, AppColors.statusDanger)
-                      : AppColors.adaptive(context, AppColors.statusSuccess),
-                  size: 20,
+                      : colors.onSecondaryContainer,
+                  size: 19,
                 ),
               ),
               const SizedBox(width: 12),
@@ -62,13 +61,13 @@ class StudyPrioritiesCard extends StatelessWidget {
                     Text(
                       'Study Priorities',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 15.5,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                        color: Theme.of(context).colorScheme.onSurface,
+                        letterSpacing: -0.25,
+                        color: colors.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 1),
+                    const SizedBox(height: 2),
                     Text(
                       weakTopics.isNotEmpty
                           ? '${weakTopics.length} topic${weakTopics.length == 1 ? "" : "s"} need reinforcement'
@@ -78,8 +77,8 @@ class StudyPrioritiesCard extends StatelessWidget {
                                       ? 'Your progress, at a glance'
                                       : 'Ready when you are')),
                       style: TextStyle(
-                        fontSize: 11.5,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -87,38 +86,38 @@ class StudyPrioritiesCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          if (!hasPriorities) ...[
+          const SizedBox(height: 14),
+          if (!hasPriorities)
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
+                color: colors.surfaceContainer,
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
                   Icon(
                     Icons.check_circle_outline_rounded,
                     color: AppColors.adaptive(context, AppColors.statusSuccess),
-                    size: 20,
+                    size: 19,
                   ),
-                  SizedBox(width: 10),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       hasStudyData
                           ? 'Keep building on your progress with a short review.'
                           : 'Start with a note, a class, or a short study session.',
                       style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12.5,
+                        color: colors.onSurfaceVariant,
                         height: 1.35,
                       ),
                     ),
                   ),
                 ],
               ),
-            ),
-          ] else ...[
+            )
+          else ...[
             ...weakTopics
                 .take(3)
                 .map(
@@ -127,7 +126,7 @@ class StudyPrioritiesCard extends StatelessWidget {
                     w.topic,
                     '${w.accuracy.toStringAsFixed(0)}% accuracy',
                     AppColors.adaptive(context, AppColors.statusDanger),
-                    'NEEDS FOCUS',
+                    'Focus',
                   ),
                 ),
             ...moderateTopics
@@ -138,7 +137,7 @@ class StudyPrioritiesCard extends StatelessWidget {
                     m.topic,
                     '${m.accuracy.toStringAsFixed(0)}% accuracy',
                     AppColors.adaptive(context, AppColors.statusWarning),
-                    'REVIEW',
+                    'Review',
                   ),
                 ),
           ],
@@ -154,56 +153,64 @@ class StudyPrioritiesCard extends StatelessWidget {
     Color color,
     String badge,
   ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.25), width: 0.8),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTopicTap == null ? null : () => onTopicTap!(topic),
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
               children: [
-                Text(
-                  topic,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onSurface,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        topic,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    badge,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.readableText(context, color),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              badge,
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.readableText(context, color),
-                letterSpacing: 0.3,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

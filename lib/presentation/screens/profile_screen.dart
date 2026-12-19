@@ -239,73 +239,60 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final state = ref.watch(appControllerProvider);
     final p = state.profile;
     final isConfigured = SupabaseService.instance.configured;
+    final colors = Theme.of(context).colorScheme;
 
-    final repo = ref.watch(chemRepositoryProvider);
-    final overallStats = repo.overallStats();
-    final analyticsService = ref.watch(studyAnalyticsServiceProvider);
-    final analytics = analyticsService.computeSummary(
-      streakDays: repo.streak(),
-    );
+    final overallStats = ref.watch(overallAttendanceStatsProvider);
+    final analytics = ref.watch(studyAnalyticsSummaryProvider);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 110),
       children: [
         Row(
           children: [
             Expanded(
               child: Text(
-                'Profile & Settings',
+                'Profile',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 28,
                   fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurface,
+                  letterSpacing: -0.7,
+                  color: colors.onSurface,
                 ),
               ),
             ),
 
             SpringPress(
-              child: IconButton(
-                icon: Icon(
-                  Icons.edit_outlined,
-                  color: Theme.of(context).colorScheme.primary,
+              child: IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.surfaceContainer,
+                  foregroundColor: colors.onSurface,
+                  minimumSize: const Size(42, 42),
                 ),
+                icon: const Icon(Icons.edit_outlined, size: 19),
                 tooltip: 'Edit Profile Details',
                 onPressed: () => _editProfile(context, ref, p),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
 
         // 1. STUDENT ACADEMIC PROFILE HERO CARD
         GlowCard(
-          padding: const EdgeInsets.all(18),
-          borderColor: Theme.of(context).colorScheme.primary
-              .withValues(alpha: 0.35),
+          padding: const EdgeInsets.all(20),
           child: Column(
             children: [
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(3),
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.primary,
-                        width: 2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Theme.of(context).colorScheme.primary
-                              .withValues(alpha: 0.3),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      color: colors.secondaryContainer,
                     ),
                     child: const CuriosityTrigger(child: AtomLogo(size: 52)),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,9 +302,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ? 'MSc Chemistry Scholar'
                               : p.fullName,
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: 19,
                             fontWeight: FontWeight.w700,
-                            color: Theme.of(context).colorScheme.onSurface,
+                            letterSpacing: -0.3,
+                            color: colors.onSurface,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -328,47 +316,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     ? p.email
                                     : 'MSc Chemistry Student'),
                           style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
+                            color: colors.onSurfaceVariant,
                             fontSize: 12.5,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 6,
-                          runSpacing: 4,
+                          runSpacing: 6,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
+                                horizontal: 10,
+                                vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary
-                                    .withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(8),
+                                color: colors.secondaryContainer,
+                                borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
                                 '${p.university.isNotEmpty ? p.university : "University"} · Sem ${p.semester}',
                                 style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
+                                  color: colors.onSecondaryContainer,
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
+                                horizontal: 10,
+                                vertical: 4,
                               ),
                               decoration: BoxDecoration(
                                 color: AppColors.adaptive(
                                   context,
                                   AppColors.statusSuccess,
-                                ).withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(8),
+                                ).withValues(alpha: 0.13),
+                                borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
                                 p.isGuest
@@ -380,7 +365,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     AppColors.statusSuccess,
                                   ),
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -448,14 +433,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         const SizedBox(height: 18),
 
         // 3. UNIFIED REPORTS & ACADEMIC DATA EXPORT HUB
-        const SectionTitle(
-          'Reports & Academic Data Export',
-          icon: Icons.description_rounded,
-        ),
+        const SectionTitle('Reports & Academic Data Export'),
         GlowCard(
-          padding: const EdgeInsets.all(16),
-          borderColor: Theme.of(context).colorScheme.primary
-              .withValues(alpha: 0.45),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

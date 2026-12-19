@@ -268,14 +268,10 @@ class _ReviewTimetableScreenState extends ConsumerState<ReviewTimetableScreen> {
       context: context,
       initialTime: initialTime,
       builder: (context, child) {
+        final theme = Theme.of(context);
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: Theme.of(context).colorScheme.primary,
-              onPrimary: Colors.white,
-              surface: Theme.of(context).colorScheme.surfaceContainerLow,
-              onSurface: Colors.white,
-            ),
+          data: theme.copyWith(
+            colorScheme: theme.colorScheme,
           ),
           child: child ?? const SizedBox.shrink(),
         );

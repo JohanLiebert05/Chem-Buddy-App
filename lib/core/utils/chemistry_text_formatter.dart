@@ -162,6 +162,53 @@ class ChemistryTextFormatter {
 
     var text = raw;
 
+    // 0. Normalize HTML <sub>/<sup>/<br> tags & entities to crisp Unicode
+    if (text.contains('<') || text.contains('&')) {
+      text = text
+          .replaceAll('&nbsp;', ' ')
+          .replaceAll('&rarr;', '→')
+          .replaceAll('&larr;', '←')
+          .replaceAll('&harr;', '⇌')
+          .replaceAll('&Delta;', 'Δ')
+          .replaceAll('&delta;', 'δ')
+          .replaceAll('&deg;', '°')
+          .replaceAll('&times;', '×')
+          .replaceAll('&middot;', '·')
+          .replaceAll('&plusmn;', '±');
+      text = text.replaceAllMapped(
+        RegExp(
+          r'<\s*sub\s*>(.*?)<\s*/\s*sub\s*>',
+          caseSensitive: false,
+          dotAll: true,
+        ),
+        (m) => (m[1] ?? '')
+            .trim()
+            .split('')
+            .map((c) => _subscripts[c] ?? _subscripts[c.toLowerCase()] ?? c)
+            .join(),
+      );
+      text = text.replaceAllMapped(
+        RegExp(
+          r'<\s*sup\s*>(.*?)<\s*/\s*sup\s*>',
+          caseSensitive: false,
+          dotAll: true,
+        ),
+        (m) => (m[1] ?? '')
+            .trim()
+            .split('')
+            .map((c) => _superscripts[c] ?? _superscripts[c.toLowerCase()] ?? c)
+            .join(),
+      );
+      text = text.replaceAll(
+        RegExp(r'<\s*br\s*/?\s*>', caseSensitive: false),
+        '\n',
+      );
+      text = text.replaceAll(
+        RegExp(r'<\s*/?\s*(?:sub|sup)\s*>', caseSensitive: false),
+        '',
+      );
+    }
+
     // 1. Remove internal AI prompt instruction leaks
     text = _removePromptInstructions(text);
 

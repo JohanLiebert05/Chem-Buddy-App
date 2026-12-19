@@ -324,10 +324,10 @@ class SpectroscopyService {
       description: 'Aliphatic methyl (-CH3) and methylene (-CH2-) C-H stretching immediately below 3000 cm⁻¹.',
     ),
     IrBand(
-      range: '2720 & 2820 cm⁻¹',
+      range: '2700 – 2830 cm⁻¹',
       intensity: 'Medium (Doublet)',
       group: 'Aldehyde C-H (Fermi resonance)',
-      description: 'Diagnostic doublet confirming aldehyde; Fermi resonance between C-H stretch and first overtone of C-H bending.',
+      description: 'Diagnostic doublet near 2720 and 2820 cm⁻¹ confirming aldehyde; Fermi resonance between C-H stretch and first overtone of C-H bending.',
     ),
     IrBand(
       range: '2210 – 2260 cm⁻¹',
@@ -360,16 +360,22 @@ class SpectroscopyService {
       description: 'Lower frequency due to strong resonance contribution from nitrogen lone pair.',
     ),
     IrBand(
-      range: '1500 & 1600 cm⁻¹',
+      range: '1450 – 1600 cm⁻¹',
       intensity: 'Variable / Sharp',
       group: 'Aromatic C=C ring stretch',
-      description: 'Pair or triplet of sharp bands indicating benzene ring presence.',
+      description: 'Pair or triplet of sharp skeletal bands (near 1600, 1580, 1500 and 1450 cm⁻¹) indicating a benzene ring.',
     ),
     IrBand(
-      range: '1520 & 1350 cm⁻¹',
+      range: '1500 – 1560 cm⁻¹',
       intensity: 'Strong',
       group: 'Nitro group (NO2)',
-      description: 'Asymmetric (1520 cm⁻¹) and symmetric (1350 cm⁻¹) stretching bands.',
+      description: 'Asymmetric N–O stretch (≈1520 cm⁻¹); look for the symmetric partner near 1350 cm⁻¹.',
+    ),
+    IrBand(
+      range: '1335 – 1385 cm⁻¹',
+      intensity: 'Strong',
+      group: 'Nitro group (NO2)',
+      description: 'Symmetric N–O stretch (≈1350 cm⁻¹); pairs with the asymmetric band near 1520 cm⁻¹.',
     ),
   ];
 
@@ -712,6 +718,61 @@ class SpectroscopyService {
           step3Buffer.writeln('- **δ ${p.toStringAsFixed(2)} ppm**: No reliable assignment from the available shift ranges. Check solvent, referencing, exchangeable protons and correlated spectra.');
         }
       }
+      if (protonSignals != null && protonSignals.isNotEmpty) {
+        final jNotes = <String>[];
+        final exchangeable = protonSignals.where((s) => s.isExchangeable).toList();
+        if (exchangeable.isNotEmpty) {
+          jNotes.add(
+            '**D₂O-exchangeable proton(s)** at δ ${exchangeable.map((s) => s.shift.toStringAsFixed(2)).join(', ')} ppm — characteristic of –OH, –NH, –SH, or –COOH.',
+          );
+        }
+        final coupled = protonSignals
+            .where((s) => s.couplingJ != null && s.couplingJ! > 0)
+            .toList();
+        for (final s in coupled) {
+          final j = s.couplingJ!;
+          final shift = s.shift;
+          if (shift >= 4.8 && shift <= 7.2) {
+            if (j >= 14 && j <= 18) {
+              jNotes.add('δ ${shift.toStringAsFixed(2)} (J = ${j.toStringAsFixed(1)} Hz): **trans (E) alkene** vicinal coupling.');
+            } else if (j >= 7 && j <= 11) {
+              jNotes.add('δ ${shift.toStringAsFixed(2)} (J = ${j.toStringAsFixed(1)} Hz): **cis (Z) alkene** vicinal coupling.');
+            } else if (j >= 0.5 && j <= 3.0) {
+              jNotes.add('δ ${shift.toStringAsFixed(2)} (J = ${j.toStringAsFixed(1)} Hz): **geminal (=CH₂)** or allylic coupling.');
+            }
+          } else if (shift >= 6.5 && shift <= 8.8) {
+            if (j >= 7 && j <= 9.5) {
+              jNotes.add('δ ${shift.toStringAsFixed(2)} (J = ${j.toStringAsFixed(1)} Hz): **ortho aromatic** coupling (³J).');
+            } else if (j >= 1.5 && j <= 3.2) {
+              jNotes.add('δ ${shift.toStringAsFixed(2)} (J = ${j.toStringAsFixed(1)} Hz): **meta aromatic** coupling (⁴J).');
+            } else if (j < 1.2) {
+              jNotes.add('δ ${shift.toStringAsFixed(2)} (J = ${j.toStringAsFixed(1)} Hz): **para aromatic** coupling (⁵J).');
+            }
+          }
+        }
+        // Reciprocal J-coupled spin-system pairing (ethyl / isopropyl)
+        for (var i = 0; i < coupled.length; i++) {
+          for (var k = i + 1; k < coupled.length; k++) {
+            final a = coupled[i], b = coupled[k];
+            if ((a.couplingJ! - b.couplingJ!).abs() <= 0.4) {
+              final multPair = {a.multiplicity.toLowerCase(), b.multiplicity.toLowerCase()};
+              if (multPair.contains('t') && multPair.contains('q')) {
+                jNotes.add('Reciprocal J ≈ ${a.couplingJ!.toStringAsFixed(1)} Hz **triplet–quartet pair** (δ ${a.shift.toStringAsFixed(2)} & ${b.shift.toStringAsFixed(2)} ppm): diagnostic **ethyl (–CH₂CH₃)** spin system!');
+              } else if (multPair.contains('d') && (multPair.contains('sept') || multPair.contains('septet') || multPair.contains('heptet'))) {
+                jNotes.add('Reciprocal J ≈ ${a.couplingJ!.toStringAsFixed(1)} Hz **doublet–septet pair** (δ ${a.shift.toStringAsFixed(2)} & ${b.shift.toStringAsFixed(2)} ppm): diagnostic **isopropyl (–CH(CH₃)₂)** spin system!');
+              } else {
+                jNotes.add('Shared coupling J ≈ ${a.couplingJ!.toStringAsFixed(1)} Hz links δ ${a.shift.toStringAsFixed(2)} and δ ${b.shift.toStringAsFixed(2)} ppm as **vicinal J-coupled partners**.');
+              }
+            }
+          }
+        }
+        if (jNotes.isNotEmpty) {
+          step3Buffer.writeln('\n#### Multiplicity, J-Coupling & D₂O Diagnostics:');
+          for (final n in jNotes) {
+            step3Buffer.writeln('- $n');
+          }
+        }
+      }
     } else {
       step3Buffer.writeln('_No ¹H NMR shifts entered._');
     }
@@ -896,6 +957,18 @@ class SpectroscopyService {
           step5Buffer.writeln('- **m/z $m**: Characteristic daughter ion / molecular fragmentation peak.');
         }
       }
+      final lossReport = analyzeNeutralLosses(parsed, msPeaks);
+      if (lossReport.isNotEmpty) {
+        step5Buffer.writeln('\n**Neutral-loss analysis (Δm = M − m/z)**:');
+        for (final l in lossReport) {
+          step5Buffer.writeln('- $l');
+        }
+        msFragments.add('Neutral losses');
+      }
+      final nRule = nitrogenRuleMessage(parsed, msPeaks);
+      if (nRule != null) {
+        step5Buffer.writeln('\n**Nitrogen rule**: $nRule');
+      }
     } else {
       step5Buffer.writeln('_No Mass Spectrometry peaks entered._');
     }
@@ -1010,6 +1083,7 @@ class SpectroscopyService {
       nmr13CPeaks: effectiveC,
       msPeaks: msPeaks,
       protonSignals: protonSignals,
+      carbonSignals: carbonSignals,
     );
     final knownCompound =
         !sanityReport.hasViolations &&
@@ -1165,6 +1239,62 @@ class SpectroscopyService {
       supportedCompound: knownCompound,
       candidateMatches: ranked,
     );
+  }
+
+  /// Neutral-loss (Δm = M − m/z) interpretation with atom-budget guards, so a
+  /// loss is only offered when the formula can actually supply that fragment.
+  static List<String> analyzeNeutralLosses(ParsedFormula f, List<double> msPeaks) {
+    final m = f.nominalMass.round();
+    if (!msPeaks.any((p) => (p - m).abs() <= 0.5)) return const [];
+    final c = f.carbons, h = f.hydrogens, o = f.oxygens, n = f.nitrogens;
+    final cl = f.chlorines, br = f.bromines;
+    final table = <int, List<(String, bool)>>{
+      1: [('H• (M−1, common for aldehydes / benzylic / amines)', h >= 1)],
+      15: [('•CH₃ (methyl radical)', c >= 2 && h >= 3)],
+      17: [('•OH (e.g. acids, tertiary alcohols)', o >= 1 && h >= 1), ('NH₃', n >= 1 && h >= 3)],
+      18: [('H₂O (alcohols, acids; dehydration)', o >= 1 && h >= 2)],
+      27: [('HCN (nitriles, N-heteroaromatics)', n >= 1 && c >= 2), ('•C₂H₃ (vinyl)', c >= 3 && h >= 3)],
+      28: [('CO (carbonyl extrusion)', o >= 1 && c >= 2), ('C₂H₄ (McLafferty-type)', c >= 3 && h >= 4)],
+      29: [('•C₂H₅ (ethyl)', c >= 3 && h >= 5), ('•CHO (formyl)', o >= 1 && c >= 2 && h >= 1)],
+      31: [('•OCH₃ (methyl esters / methyl ethers)', o >= 1 && c >= 2 && h >= 3)],
+      32: [('CH₃OH', o >= 1 && c >= 2 && h >= 4)],
+      35: [('•Cl (³⁵Cl)', cl >= 1)],
+      36: [('HCl', cl >= 1 && h >= 1)],
+      42: [('CH₂=C=O (ketene, from acetates / aryl acetamides)', o >= 1 && c >= 3), ('C₃H₆', c >= 4 && h >= 6)],
+      43: [('•C₃H₇ (propyl)', c >= 4 && h >= 7), ('CH₃C=O• (acyl radical)', o >= 1 && c >= 3 && h >= 3)],
+      44: [('CO₂ (acids, esters, anhydrides)', o >= 2 && c >= 2)],
+      45: [('•OC₂H₅ (ethyl esters / ethers)', o >= 1 && c >= 3 && h >= 5), ('•COOH (carboxylic acid)', o >= 2 && c >= 2 && h >= 1)],
+      46: [('NO₂ (nitro compounds)', n >= 1 && o >= 2)],
+      79: [('•Br (⁷⁹Br)', br >= 1)],
+      80: [('HBr', br >= 1 && h >= 1)],
+      81: [('•Br (⁸¹Br)', br >= 1)],
+      127: [('•I', f.iodines >= 1)],
+    };
+    final out = <String>[];
+    for (final p in msPeaks.toList()..sort((a, b) => b.compareTo(a))) {
+      final d = (m - p).round();
+      if (d <= 0 || (m - p - d).abs() > 0.5) continue;
+      final options = (table[d] ?? const []).where((e) => e.$2).map((e) => e.$1).toList();
+      if (options.isEmpty) continue;
+      out.add('m/z ${p.toStringAsFixed(p % 1 == 0 ? 0 : 1)} (Δ = $d): possible loss of ${options.join(' or ')}. Nominal mass alone is not unique – confirm with other spectra.');
+    }
+    return out;
+  }
+
+  /// Nitrogen rule: a neutral molecule with an odd number of N has an odd
+  /// nominal M⁺•; an even number (including 0) gives an even M.
+  static String? nitrogenRuleMessage(ParsedFormula f, List<double> msPeaks) {
+    if (msPeaks.isEmpty) return null;
+    final m = f.nominalMass.round();
+    final expectOdd = f.nitrogens.isOdd;
+    if (msPeaks.any((p) => (p - m).abs() <= 0.5)) {
+      return 'Formula has ${f.nitrogens} N, so M⁺• should be ${expectOdd ? 'odd' : 'even'}; observed m/z $m agrees.';
+    }
+    final top = msPeaks.reduce((a, b) => a > b ? a : b).round();
+    if (top.isOdd != expectOdd && top >= m * 0.5) {
+      return 'Highest listed peak m/z $top is ${top.isOdd ? 'odd' : 'even'}, but a formula with ${f.nitrogens} N should have an ${expectOdd ? 'odd' : 'even'} molecular ion (nominal M = $m). Either that peak is a fragment/[M−H]⁺ or the formula needs rechecking.';
+    }
+    return null;
   }
 
   /// Rule-Based Sanity Check Engine for Spectral Consistency
@@ -1345,6 +1475,90 @@ class SpectroscopyService {
           severity: SanitySeverity.info,
           message: 'A peak is compatible with the nominal molecular ion at m/z ${formula.nominalMass}. Average molar mass (${formula.molarMass} g/mol) is not an exact isotope-ion mass.',
           recommendation: 'Check the isotope cluster, ionization method and charge. One nominal mass does not prove the formula.',
+        ));
+      }
+    }
+
+    // 10. Cross-spectral contradictions (IR / 1H vs 13C)
+    if (nmr13C.isNotEmpty) {
+      final irCarbonyl = ir.any((p) => p >= 1680 && p <= 1780);
+      if (irCarbonyl && !nmr13C.any((c) => c >= 160)) {
+        items.add(SanityCheckItem(
+          title: 'IR Carbonyl Without ¹³C Carbonyl Signal',
+          category: 'Cross-Spectral Consistency',
+          passed: false,
+          severity: SanitySeverity.warning,
+          message: 'IR shows a strong band at 1680–1780 cm⁻¹, but no ¹³C signal at δ ≥ 160 ppm was entered.',
+          recommendation: 'Carbonyl carbons resonate at δ 160–220. Add the missing quaternary signal (weak, slow-relaxing) or reassign the IR band.',
+        ));
+      }
+      final formyl = nmr.any((p) => p >= 9.4 && p <= 10.3);
+      if (formyl && !nmr13C.any((c) => c >= 175)) {
+        items.add(SanityCheckItem(
+          title: 'Formyl ¹H Without Aldehyde ¹³C',
+          category: 'Cross-Spectral Consistency',
+          passed: false,
+          severity: SanitySeverity.warning,
+          message: 'A ¹H signal at δ 9.4–10.3 ppm suggests an aldehyde, but no ¹³C signal at δ ≥ 175 ppm (aldehydes: δ 190–205) was entered.',
+          recommendation: 'Check for a missing carbonyl carbon, or reassign the proton as an enol / hydrogen-bonded OH.',
+        ));
+      }
+    }
+
+    // 11. DEPT hydrogen budget on carbon-bound H
+    final dept = carbonSignals ?? const <CarbonSignal>[];
+    if (dept.isNotEmpty) {
+      var hBudget = 0;
+      for (final s in dept) {
+        hBudget += switch (s.deptType) {
+          CarbonDeptType.ch3 => 3,
+          CarbonDeptType.ch2 => 2,
+          CarbonDeptType.ch => 1,
+          CarbonDeptType.cq => 0,
+        };
+      }
+      if (hBudget > formula.hydrogens) {
+        items.add(SanityCheckItem(
+          title: 'DEPT Hydrogen Budget Exceeds Formula',
+          category: '¹³C NMR / DEPT',
+          passed: false,
+          severity: SanitySeverity.violation,
+          message: 'Listed DEPT classes need at least $hBudget C–H hydrogens (3×CH₃ + 2×CH₂ + CH), but the formula has only ${formula.hydrogens} H.',
+          recommendation: 'Equivalent carbons give one signal, so the true H count is higher than this sum – never lower. Recheck DEPT assignments or the formula.',
+        ));
+      }
+      if (dept.length > formula.carbons) {
+        items.add(SanityCheckItem(
+          title: 'More Carbon Signals Than Carbons',
+          category: '¹³C NMR / DEPT',
+          passed: false,
+          severity: SanitySeverity.violation,
+          message: '${dept.length} DEPT-classified signals were listed for a formula with ${formula.carbons} C.',
+          recommendation: 'Remove solvent or impurity peaks (CDCl₃ δ 77.0).',
+        ));
+      }
+    }
+
+    // 12. Aromatic ¹³C symmetry hint
+    final arC = nmr13C.where((c) => c >= 110 && c <= 160).length;
+    if (arC > 0 && formula.carbons >= 6 && formula.dbe >= 4) {
+      if (arC == 4) {
+        items.add(SanityCheckItem(
+          title: 'Four Aromatic ¹³C Signals',
+          category: '¹³C NMR Symmetry',
+          passed: true,
+          severity: SanitySeverity.info,
+          message: 'Four sp² aromatic carbon signals fit a monosubstituted or para-disubstituted benzene (a symmetry plane makes pairs equivalent).',
+          recommendation: 'Use ¹H coupling: monosubstituted gives a 5H multiplet pattern; para gives two 2H doublets (AA′BB′).',
+        ));
+      } else if (arC == 6) {
+        items.add(SanityCheckItem(
+          title: 'Six Aromatic ¹³C Signals',
+          category: '¹³C NMR Symmetry',
+          passed: true,
+          severity: SanitySeverity.info,
+          message: 'Six distinct aromatic carbons indicate no ring symmetry: ortho- or meta-disubstituted (or more highly substituted) benzene.',
+          recommendation: 'Compare ¹H J values: J(ortho) 7–9 Hz, J(meta) 1.5–3 Hz, J(para) < 1 Hz.',
         ));
       }
     }
@@ -3233,6 +3447,7 @@ class SpectroscopyService {
     List<double>? nmr13CPeaks,
     List<double>? msPeaks,
     List<ProtonSignal>? protonSignals,
+    List<CarbonSignal>? carbonSignals,
   }) {
     final parsed = parseFormula(formula);
     if (!parsed.isValid || parsed.dbe % 1 != 0) return [];
@@ -3341,6 +3556,45 @@ class SpectroscopyService {
             compatible = false;
           } else {
             evidence.add('¹H absolute integrations agree');
+          }
+        }
+      }
+      if (carbonSignals != null && carbonSignals.isNotEmpty) {
+        final refDept = <(double, CarbonDeptType)>[];
+        for (final line in entry.nmr13C) {
+          final shiftMatch = RegExp(r'δ\s*(\d+(?:\.\d+)?)').firstMatch(line);
+          if (shiftMatch == null) continue;
+          final shiftVal = double.parse(shiftMatch.group(1)!);
+          CarbonDeptType? dt;
+          if (line.contains('(CH₃)') || line.contains('CH₃):') || line.contains('x CH₃')) {
+            dt = CarbonDeptType.ch3;
+          } else if (line.contains('(CH₂)') || line.contains('CH₂):') || line.contains('x CH₂')) {
+            dt = CarbonDeptType.ch2;
+          } else if (line.contains('(C_q)') || line.contains('C_q):') || line.contains('x C_q')) {
+            dt = CarbonDeptType.cq;
+          } else if (line.contains('(CH)') || line.contains('CH):') || line.contains('x CH')) {
+            dt = CarbonDeptType.ch;
+          }
+          if (dt != null) refDept.add((shiftVal, dt));
+        }
+        if (refDept.isNotEmpty) {
+          var matchedDept = 0;
+          var deptConflicts = 0;
+          for (final obs in carbonSignals) {
+            final near = refDept.where((r) => (r.$1 - obs.shift).abs() <= 4.0).toList();
+            if (near.isEmpty) continue;
+            if (near.any((r) => r.$2 == obs.deptType)) {
+              matchedDept++;
+            } else {
+              deptConflicts++;
+            }
+          }
+          if (deptConflicts > 0) {
+            compatible = false;
+          } else if (matchedDept > 0) {
+            total += 1.0 * 1.5;
+            weight += 1.5;
+            evidence.add('DEPT-135 matches ($matchedDept/${carbonSignals.length})');
           }
         }
       }
@@ -3598,6 +3852,7 @@ class ProtonSignal {
   final String multiplicity;
   final int integration;
   final double? couplingJ;
+  final bool isExchangeable;
   final String? assignment;
 
   const ProtonSignal({
@@ -3605,6 +3860,7 @@ class ProtonSignal {
     this.multiplicity = 's',
     this.integration = 1,
     this.couplingJ,
+    this.isExchangeable = false,
     this.assignment,
   });
 }

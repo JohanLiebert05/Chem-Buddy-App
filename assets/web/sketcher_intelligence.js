@@ -4,7 +4,7 @@
   else root.ChemBuddySketcherIntelligence = api;
 })(typeof window === 'object' ? window : globalThis, function () {
   'use strict';
-  const weights = {B:10.81,C:12.011,H:1.008,N:14.007,O:15.999,F:18.998,P:30.974,S:32.06,Cl:35.45,Br:79.904,I:126.904};
+  const weights = {B:10.81,C:12.011,H:1.008,N:14.007,O:15.999,F:18.998,Si:28.085,P:30.974,S:32.06,Cl:35.45,Br:79.904,I:126.904};
   function analyze(graph) {
     const atoms = graph.atoms || [], bonds = graph.bonds || [];
     const errors = [], warnings = [], invalidAtomIds = new Set();
@@ -32,7 +32,7 @@
     const counts = {}, implicitHydrogens = {}, unknown = new Set();
     let charge = 0;
     for (const atom of atoms) {
-      const el = atom.element, q = atom.charge || 0;
+      const el = atom.element, q = atom.charge || 0, rad = atom.radical ? 1 : 0;
       // A fused aromatic carbon has three neighbours and no H; three drawn
       // aromatic edges do not mean a literal 4.5-valent carbon.
       let used = valence.get(atom.id);
@@ -41,15 +41,15 @@
       // not make it a three-valent neutral oxygen.
       if (atom.aromatic && el === 'O' && used === 3 && adjacency.get(atom.id).length === 2) used = 2;
       charge += q;
-      const allowed = el === 'C' ? [q ? 3 : 4] : el === 'N' ? [q > 0 ? 4 : q < 0 ? 2 : 3] :
+      const allowed = el === 'C' ? [q ? 3 : 4] : el === 'Si' ? [q ? 3 : 4] : el === 'N' ? [q > 0 ? 4 : q < 0 ? 2 : 3] :
         el === 'O' ? [q > 0 ? 3 : q < 0 ? 1 : 2] : ['H','F','Cl','Br','I'].includes(el) ? [1] :
         el === 'B' ? [q < 0 ? 4 : 3] : el === 'P' ? [3,5] : el === 'S' ? [2,4,6] : null;
       counts[el] = (counts[el] || 0) + 1;
       if (!allowed) { unknown.add(el); continue; }
-      if (used > Math.max(...allowed) + 0.01) fail(`${el} atom ${atom.id}: bond-order sum ${used} exceeds its ordinary valence.`, [atom.id]);
-      const target = allowed.find(n => n >= used) || used;
-      const h = atom.explicitHs != null ? atom.explicitHs : el === 'H' || ['F','Cl','Br','I'].includes(el) || (atom.aromatic && el !== 'C') ? 0 : Math.max(0, Math.floor(target - used + .01));
-      if (used + h > Math.max(...allowed) + .01 && !atom.aromatic) fail(`${el} atom ${atom.id}: explicit hydrogens exceed ordinary valence.`, [atom.id]);
+      if (used + rad > Math.max(...allowed) + 0.01) fail(`${el} atom ${atom.id}: bond-order sum ${used} exceeds its ordinary valence.`, [atom.id]);
+      const target = allowed.find(n => n >= used + rad) || (used + rad);
+      const h = atom.explicitHs != null ? atom.explicitHs : el === 'H' || ['F','Cl','Br','I'].includes(el) || (atom.aromatic && el !== 'C') ? 0 : Math.max(0, Math.floor(target - used - rad + .01));
+      if (used + rad + h > Math.max(...allowed) + .01 && !atom.aromatic) fail(`${el} atom ${atom.id}: explicit hydrogens exceed ordinary valence.`, [atom.id]);
       counts.H = (counts.H || 0) + h;
       implicitHydrogens[atom.id] = h;
     }
@@ -74,8 +74,9 @@
     const fullyChecked = atoms.length > 0 && errors.length === 0 && unknown.size === 0;
     const molarMass = fullyChecked && Object.keys(counts).every(e => weights[e])
       ? Object.entries(counts).reduce((sum, [e,n]) => sum + weights[e] * n, 0) : null;
-    const dbe = fullyChecked && fragments === 1 && charge === 0 && !counts.S && !counts.P
-      ? (2 * (counts.C || 0) + 2 + (counts.N || 0) - (counts.H || 0) - (counts.F || 0) - (counts.Cl || 0) - (counts.Br || 0) - (counts.I || 0)) / 2 : null;
+    const hasRadical = atoms.some(a => a.radical);
+    const dbe = fullyChecked && fragments === 1 && charge === 0 && !hasRadical && !counts.S && !counts.P
+      ? (2 * ((counts.C || 0) + (counts.Si || 0)) + 2 + (counts.N || 0) - (counts.H || 0) - (counts.F || 0) - (counts.Cl || 0) - (counts.Br || 0) - (counts.I || 0)) / 2 : null;
     return {isValid: errors.length === 0, fullyChecked, errors, warnings, invalidAtomIds:[...invalidAtomIds], fragments,
       formula: fullyChecked ? formula : null, molarMass, dbe, netCharge: charge, implicitHydrogens};
   }
@@ -137,6 +138,20 @@
     const atoms = graph.atoms, bonds = graph.bonds;
     if (atoms.length > 300) return;
     const byId = new Map(atoms.map(a => [a.id,a]));
+    const inc = new Map(atoms.map(a => [a.id,[]]));
+    for (const b of bonds) {
+      if (inc.has(b.atom1) && inc.has(b.atom2)) {
+        inc.get(b.atom1).push({other:b.atom2,order:b.order});
+        inc.get(b.atom2).push({other:b.atom1,order:b.order});
+      }
+    }
+    const spCenters = [];
+    for (const atom of atoms) {
+      const edges = inc.get(atom.id) || [];
+      if (edges.length === 2 && (edges.some(e => e.order === 3) || edges.every(e => e.order === 2))) {
+        spCenters.push([byId.get(edges[0].other), atom, byId.get(edges[1].other)]);
+      }
+    }
     for (let step=0; step<160; step++) {
       const force = new Map(atoms.map(a=>[a.id,{x:0,y:0}]));
       for(let i=0;i<atoms.length;i++) for(let j=i+1;j<atoms.length;j++) {
@@ -151,6 +166,18 @@
         const dx=b.x-a.x,dy=b.y-a.y,d=Math.max(.1,Math.hypot(dx,dy)),f=(d-55)*.12;
         force.get(a.id).x+=dx/d*f;force.get(a.id).y+=dy/d*f;
         force.get(b.id).x-=dx/d*f;force.get(b.id).y-=dy/d*f;
+      }
+      // Enforce 180-degree collinear geometry around sp (alkyne / nitrile / allene) centers
+      for (const [n1, center, n2] of spCenters) {
+        if (!n1 || !n2) continue;
+        const midX = (n1.x + n2.x) * 0.5, midY = (n1.y + n2.y) * 0.5;
+        const dx = midX - center.x, dy = midY - center.y;
+        force.get(center.id).x += dx * 0.25;
+        force.get(center.id).y += dy * 0.25;
+        force.get(n1.id).x -= dx * 0.125;
+        force.get(n1.id).y -= dy * 0.125;
+        force.get(n2.id).x -= dx * 0.125;
+        force.get(n2.id).y -= dy * 0.125;
       }
       for(const atom of atoms) {const f=force.get(atom.id);atom.x+=Math.max(-8,Math.min(8,f.x));atom.y+=Math.max(-8,Math.min(8,f.y));}
     }

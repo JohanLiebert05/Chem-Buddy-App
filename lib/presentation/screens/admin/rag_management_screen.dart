@@ -3,9 +3,12 @@ import '../../../core/widgets/expressive_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-// import 'package:file_picker/file_picker.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/glow_card.dart';
+import '../../../data/remote/supabase_service.dart';
+import '../../../data/services/document_ingestion_service.dart';
 import '../../providers/admin_providers.dart';
 
 class RagManagementScreen extends ConsumerWidget {
@@ -21,8 +24,46 @@ class RagManagementScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(16.0),
           child: PrimaryButton(
             onPressed: () async {
-              // File upload and extraction logic
+              if (kIsWeb) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Direct RAG PDF upload is supported on mobile/desktop builds.',
+                    ),
+                  ),
+                );
+                return;
+              }
+              final picked = await FilePicker.platform.pickFiles(
+                type: FileType.custom,
+                allowedExtensions: const ['pdf'],
+              );
+              final file = picked?.files.firstOrNull;
+              if (file == null || file.path == null) return;
+              try {
+                final ingestion = DocumentIngestionService(
+                  remote: SupabaseService.instance,
+                );
+                await ingestion.uploadDocument(
+                  filePath: file.path!,
+                  fileName: file.name,
+                  title: file.name.replaceAll('.pdf', ''),
+                );
+                ref.invalidate(ragDocumentsProvider);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Uploaded ${file.name}.')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Upload failed: $e')),
+                  );
+                }
+              }
             },
+            icon: Icons.upload_file_rounded,
             label: 'Upload Document',
           ),
         ),
@@ -90,8 +131,27 @@ class RagManagementScreen extends ConsumerWidget {
                                   AppColors.danger,
                                 ),
                               ),
-                              onPressed: () {
-                                // Delete document logic
+                              onPressed: () async {
+                                try {
+                                  await SupabaseService.instance
+                                      .remove('rag_documents', doc.id);
+                                  ref.invalidate(ragDocumentsProvider);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Removed ${doc.title}.'),
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Delete failed: $e'),
+                                      ),
+                                    );
+                                  }
+                                }
                               },
                             ),
                           ),

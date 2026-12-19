@@ -198,6 +198,7 @@ class _CompoundLibraryScreenState extends State<CompoundLibraryScreen> {
             ),
             const SizedBox(height: 12),
             LiquidGlassContainer(
+              enableBlur: false,
               borderRadius: 24,
               padding: const EdgeInsets.all(14),
               child: Column(

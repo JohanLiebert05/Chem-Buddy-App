@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
@@ -64,5 +65,11 @@ Future<void> deleteFile(String path) async {
 }
 
 bool exists(String path) => File(path).existsSync();
+
+Future<Uint8List?> readBytes(String path) async {
+  final file = File(path);
+  if (!await file.exists()) return null;
+  return file.readAsBytes();
+}
 
 String _safe(String value) => value.replaceAll(RegExp(r'[^\w\-]+'), '_');

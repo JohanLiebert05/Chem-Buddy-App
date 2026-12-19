@@ -61,6 +61,75 @@ final studyAnalyticsServiceProvider = Provider<StudyAnalyticsService>((ref) {
 
 final shellTabProvider = StateProvider<int>((ref) => 0);
 
+/// Memoized attendance summary — recomputes whenever any attendance record or schedule changes.
+final overallAttendanceStatsProvider = Provider<SubjectAttendanceStats>((ref) {
+  ref.watch(_analyticsEpochProvider);
+  ref.watch(
+    appControllerProvider.select(
+      (s) => (
+        s.attendance.length,
+        s.subjects.length,
+        s.slots.length,
+        s.entries.length,
+      ),
+    ),
+  );
+  return ref.read(chemRepositoryProvider).overallStats();
+});
+
+/// Memoized study streak — recomputes cleanly on every attendance update.
+final studyStreakProvider = Provider<int>((ref) {
+  ref.watch(_analyticsEpochProvider);
+  ref.watch(appControllerProvider.select((s) => s.attendance.length));
+  return ref.read(chemRepositoryProvider).streak();
+});
+
+/// Counter bumped whenever controller reloads so Hive-backed derived providers stay fresh.
+final _analyticsEpochProvider = StateProvider<int>((ref) => 0);
+
+/// Memoized analytics summary shared across Home & Profile without per-build Hive parsing.
+final studyAnalyticsSummaryProvider = Provider<StudyAnalyticsSummary>((ref) {
+  ref.watch(_analyticsEpochProvider);
+  final streak = ref.watch(studyStreakProvider);
+  return ref
+      .watch(studyAnalyticsServiceProvider)
+      .computeSummary(streakDays: streak);
+});
+
+/// Memoized active incomplete flashcard session for Home resume card.
+final incompleteFlashcardSessionProvider =
+    Provider<(StudySession, SmartFlashcardSet)?>((ref) {
+      ref.watch(_analyticsEpochProvider);
+      ref.watch(appControllerProvider.select((s) => s.flashcards.length));
+      final localStore = ref.watch(localStoreProvider);
+      StudySession? incompleteSession;
+      for (final raw in localStore.studySessions.values) {
+        if (raw is Map && raw['completed'] != true) {
+          incompleteSession = StudySession.fromJson(
+            Map<String, dynamic>.from(raw),
+          );
+          break;
+        }
+      }
+      if (incompleteSession == null) return null;
+      final rawSet = localStore.smartSets.get(incompleteSession.flashcardSetId);
+      if (rawSet is Map) {
+        return (
+          incompleteSession,
+          SmartFlashcardSet.fromJson(Map<String, dynamic>.from(rawSet)),
+        );
+      }
+      for (final item in localStore.smartSets.values) {
+        if (item is Map && item['id'] == incompleteSession.flashcardSetId) {
+          return (
+            incompleteSession,
+            SmartFlashcardSet.fromJson(Map<String, dynamic>.from(item)),
+          );
+        }
+      }
+      return null;
+    });
+
 class AppState {
   const AppState({
     required this.profile,
@@ -100,9 +169,10 @@ class AppController extends Notifier<AppState> {
     ref.onDispose(() {
       NotificationService.onAttendanceMarked = null;
     });
-    // Automatically reschedule and ensure active notifications on app startup/restart
-    Future.microtask(() => reload());
-    return _snapshot();
+    final initial = _snapshot();
+    // Reschedule notifications in background without re-deserializing all Hive boxes twice
+    Future.microtask(() => _syncAndReschedule(initial));
+    return initial;
   }
 
   AppState _snapshot() {
@@ -122,7 +192,13 @@ class AppController extends Notifier<AppState> {
   }
 
   Future<void> reload() async {
-    state = _snapshot();
+    final next = _snapshot();
+    state = next;
+    ref.read(_analyticsEpochProvider.notifier).state++;
+    await _syncAndReschedule(next);
+  }
+
+  Future<void> _syncAndReschedule(AppState current) async {
     await _repo.sync.flush();
     final localStore = _repo.store;
     final smartCards = localStore
@@ -136,7 +212,7 @@ class AppController extends Notifier<AppState> {
 
     // Map subject attendance stats by id, code, and name for precise notification banter
     final Map<String, SubjectAttendanceStats> subjectStats = {};
-    for (final s in state.subjects) {
+    for (final s in current.subjects) {
       final stats = _repo.statsFor(s.id);
       subjectStats[s.id] = stats;
       if (s.code.trim().isNotEmpty) {
@@ -149,13 +225,13 @@ class AppController extends Notifier<AppState> {
     final overallStats = _repo.overallStats();
 
     await NotificationService.instance.resync(
-      prefs: state.profile.loggedIn
-          ? state.notificationPrefs
-          : state.notificationPrefs.copyWith(enabled: false),
-      entries: state.entries,
-      events: state.events,
-      reminders: state.reminders,
-      subjects: state.subjects,
+      prefs: current.profile.loggedIn
+          ? current.notificationPrefs
+          : current.notificationPrefs.copyWith(enabled: false),
+      entries: current.entries,
+      events: current.events,
+      reminders: current.reminders,
+      subjects: current.subjects,
       flashcardSets: flashcardSets,
       smartCards: smartCards,
       subjectStats: subjectStats,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../local/local_store.dart';
@@ -85,9 +86,21 @@ class PendingSyncService {
           if (current is Map && current['revision'] == raw['revision']) {
             await box.delete(key);
           }
-        } catch (_) {
-          // Preserve ordering (e.g. parent set before cards) and retry later.
-          break;
+        } catch (e) {
+          final attempts = (raw['attempts'] is int ? raw['attempts'] as int : 0) + 1;
+          debugPrint('[PendingSync] Failed $table ($key), attempt $attempts: $e');
+          final current = box.get(key);
+          if (current is Map && current['revision'] == raw['revision']) {
+            if (attempts >= 5) {
+              // Drop permanently unrecoverable row so it never head-of-line blocks future syncs.
+              debugPrint('[PendingSync] Dropping permanently failing sync job $key after $attempts attempts.');
+              await box.delete(key);
+            } else {
+              await box.put(key, {...Map<String, dynamic>.from(current), 'attempts': attempts});
+            }
+          }
+          // Continue flushing independent items instead of stalling the entire queue.
+          continue;
         }
       }
     } finally {

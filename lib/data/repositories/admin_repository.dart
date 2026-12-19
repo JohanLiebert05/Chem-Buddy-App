@@ -39,6 +39,10 @@ class AdminRepository {
   }
 
   Future<void> updateStudentRole(String userId, String role) async {
+    const allowedRoles = {'student', 'admin'};
+    if (!allowedRoles.contains(role)) {
+      throw ArgumentError('Invalid role: $role');
+    }
     final client = remote.client;
     if (client == null) {return;}
 

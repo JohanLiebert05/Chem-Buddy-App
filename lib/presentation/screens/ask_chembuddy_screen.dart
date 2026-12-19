@@ -83,7 +83,7 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
     _micPulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
+    );
     _initSpeech();
   }
 
@@ -100,12 +100,14 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
     try {
       _speechEnabled = await _speech.initialize(
         onError: (val) {
+          _micPulseController.stop();
           if (mounted) {
             setState(() => _isListening = false);
           }
         },
         onStatus: (val) {
           if (val == 'done' || val == 'notListening') {
+            _micPulseController.stop();
             if (mounted) {
               setState(() => _isListening = false);
             }
@@ -125,12 +127,14 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
     if (!_speechEnabled) {
       final available = await _speech.initialize(
         onError: (val) {
+          _micPulseController.stop();
           if (mounted) {
             setState(() => _isListening = false);
           }
         },
         onStatus: (val) {
           if (val == 'done' || val == 'notListening') {
+            _micPulseController.stop();
             if (mounted) {
               setState(() => _isListening = false);
             }
@@ -154,6 +158,7 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
     }
 
     if (mounted) {
+      _micPulseController.repeat(reverse: true);
       setState(() => _isListening = true);
     }
 
@@ -183,6 +188,7 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
 
   Future<void> _stopListening() async {
     AppHaptics.tap();
+    _micPulseController.stop();
     await _speech.stop();
     if (mounted) {
       setState(() => _isListening = false);
@@ -284,97 +290,113 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
     });
   }
 
+  bool get _isExamFamily =>
+      _currentMode == ChemBuddyAiMode.exam2M ||
+      _currentMode == ChemBuddyAiMode.exam5M ||
+      _currentMode == ChemBuddyAiMode.exam10M ||
+      _currentMode == ChemBuddyAiMode.mscConcept;
+
+  String get _examModeLabel => switch (_currentMode) {
+    ChemBuddyAiMode.exam2M => 'Exam · 2M',
+    ChemBuddyAiMode.exam5M => 'Exam · 5M',
+    ChemBuddyAiMode.exam10M => 'Exam · 10M',
+    ChemBuddyAiMode.mscConcept => 'MSc Deep',
+    _ => 'Exam',
+  };
+
   Widget _buildModeBar() {
-    return LiquidGlassContainer(
-      margin: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      borderRadius: 26,
-      blurSigma: 12,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            _AiModeChip(
-              icon: Icons.bolt_rounded,
-              label: 'Quick Answer',
-              selected: _currentMode == ChemBuddyAiMode.normal,
-              onTap: () =>
-                  setState(() => _currentMode = ChemBuddyAiMode.normal),
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: LiquidGlassContainer(
+            borderRadius: 999,
+            enableBlur: false,
+            padding: const EdgeInsets.all(4),
+            backgroundColor: colors.surfaceContainerLow,
+            shadows: const [],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _AiModeChip(
+                  icon: Icons.bolt_rounded,
+                  label: 'Quick',
+                  selected:
+                      _currentMode == ChemBuddyAiMode.normal ||
+                      _currentMode == ChemBuddyAiMode.general,
+                  onTap: () =>
+                      setState(() => _currentMode = ChemBuddyAiMode.normal),
+                ),
+                const SizedBox(width: 4),
+                _AiModeChip(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'Simple',
+                  selected: _currentMode == ChemBuddyAiMode.simple,
+                  onTap: () =>
+                      setState(() => _currentMode = ChemBuddyAiMode.simple),
+                ),
+                const SizedBox(width: 4),
+                PopupMenuButton<ChemBuddyAiMode>(
+                  tooltip: 'Choose exam depth (2M, 5M, 10M, MSc)',
+                  initialValue: _isExamFamily
+                      ? _currentMode
+                      : ChemBuddyAiMode.exam5M,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  onSelected: (mode) {
+                    AppHaptics.selection();
+                    setState(() => _currentMode = mode);
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: ChemBuddyAiMode.exam2M,
+                      child: Text('2M Answer · Concise'),
+                    ),
+                    PopupMenuItem(
+                      value: ChemBuddyAiMode.exam5M,
+                      child: Text('5M Answer · Structured'),
+                    ),
+                    PopupMenuItem(
+                      value: ChemBuddyAiMode.exam10M,
+                      child: Text('10M Answer · Comprehensive'),
+                    ),
+                    PopupMenuItem(
+                      value: ChemBuddyAiMode.mscConcept,
+                      child: Text('MSc In-Depth · Concept'),
+                    ),
+                  ],
+                  child: _AiModeChip(
+                    icon: Icons.school_outlined,
+                    label: _examModeLabel,
+                    selected: _isExamFamily,
+                    trailingDropdown: true,
+                    onTap: null,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                _AiModeChip(
+                  icon: Icons.science_outlined,
+                  label: 'Mechanisms',
+                  selected: _currentMode == ChemBuddyAiMode.mechanisms,
+                  onTap: () =>
+                      setState(() => _currentMode = ChemBuddyAiMode.mechanisms),
+                ),
+                const SizedBox(width: 4),
+                _AiModeChip(
+                  icon: Icons.picture_as_pdf_outlined,
+                  label: 'PDF',
+                  selected: _currentMode == ChemBuddyAiMode.fromMyPdf,
+                  onTap: () =>
+                      setState(() => _currentMode = ChemBuddyAiMode.fromMyPdf),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            _AiModeChip(
-              icon: Icons.auto_awesome_rounded,
-              label: 'Chemistry AI',
-              selected: _currentMode == ChemBuddyAiMode.general,
-              onTap: () =>
-                  setState(() => _currentMode = ChemBuddyAiMode.general),
-            ),
-            const SizedBox(width: 8),
-            _AiModeChip(
-              icon: Icons.chat_bubble_outline_rounded,
-              label: 'Simple',
-              selected: _currentMode == ChemBuddyAiMode.simple,
-              onTap: () =>
-                  setState(() => _currentMode = ChemBuddyAiMode.simple),
-            ),
-            const SizedBox(width: 8),
-            _AiModeChip(
-              icon: Icons.view_headline_rounded,
-              label: '2M Answer',
-              selected: _currentMode == ChemBuddyAiMode.exam2M,
-              onTap: () =>
-                  setState(() => _currentMode = ChemBuddyAiMode.exam2M),
-            ),
-            const SizedBox(width: 8),
-            _AiModeChip(
-              icon: Icons.format_list_bulleted_rounded,
-              label: '5M Answer',
-              selected: _currentMode == ChemBuddyAiMode.exam5M,
-              onTap: () =>
-                  setState(() => _currentMode = ChemBuddyAiMode.exam5M),
-            ),
-            const SizedBox(width: 8),
-            _AiModeChip(
-              icon: Icons.article_outlined,
-              label: '10M Answer',
-              selected: _currentMode == ChemBuddyAiMode.exam10M,
-              onTap: () =>
-                  setState(() => _currentMode = ChemBuddyAiMode.exam10M),
-            ),
-            const SizedBox(width: 8),
-            _AiModeChip(
-              icon: Icons.school_outlined,
-              label: 'MSc In-Depth',
-              selected: _currentMode == ChemBuddyAiMode.mscConcept,
-              onTap: () =>
-                  setState(() => _currentMode = ChemBuddyAiMode.mscConcept),
-            ),
-            const SizedBox(width: 8),
-            _AiModeChip(
-              icon: Icons.record_voice_over_outlined,
-              label: 'Viva Practice',
-              selected: false,
-              onTap: () => VivaPracticeDialog.show(context),
-            ),
-            const SizedBox(width: 8),
-            _AiModeChip(
-              icon: Icons.science_outlined,
-              label: 'Mechanisms',
-              selected: _currentMode == ChemBuddyAiMode.mechanisms,
-              onTap: () =>
-                  setState(() => _currentMode = ChemBuddyAiMode.mechanisms),
-            ),
-            const SizedBox(width: 8),
-            _AiModeChip(
-              icon: Icons.picture_as_pdf_outlined,
-              label: 'From PDF',
-              selected: _currentMode == ChemBuddyAiMode.fromMyPdf,
-              onTap: () =>
-                  setState(() => _currentMode = ChemBuddyAiMode.fromMyPdf),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -540,17 +562,27 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
         resizeToAvoidBottomInset: false,
         backgroundColor: Colors.transparent,
         appBar: AppBar(
+          titleSpacing: 18,
           title: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.auto_awesome,
-                color: Theme.of(context).colorScheme.primary,
-                size: 22,
+              const BenzeneLoadingIndicator(
+                size: 28,
+                showMicrocopy: false,
+                animate: true,
               ),
-              SizedBox(width: 8),
-              Text(
-                'Ask ChemBuddy',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Ask ChemBuddy',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 22,
+                    letterSpacing: -0.6,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
               ),
             ],
           ),
@@ -558,26 +590,53 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
           elevation: 0,
           actions: [
             SpringPress(
-              child: IconButton(
-                icon: Icon(
-                  Icons.attach_file,
-                  color: Theme.of(context).colorScheme.primary,
+              child: IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainer,
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  minimumSize: const Size(36, 36),
                 ),
+                icon: const Icon(Icons.record_voice_over_outlined, size: 18),
+                tooltip: 'Viva Practice',
+                onPressed: () => VivaPracticeDialog.show(context),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SpringPress(
+              child: IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainer,
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  minimumSize: const Size(36, 36),
+                ),
+                icon: const Icon(Icons.attach_file_rounded, size: 18),
                 tooltip: 'Attach PDF Study Material',
                 onPressed: _extracting ? null : _pickPdf,
               ),
             ),
+            const SizedBox(width: 6),
             SpringPress(
-              child: IconButton(
-                icon: Icon(
-                  Icons.delete_outline,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              child: IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainer,
+                  foregroundColor: Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant,
+                  minimumSize: const Size(36, 36),
                 ),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
                 tooltip: 'Clear Chat',
                 onPressed: () =>
                     ref.read(chatControllerProvider.notifier).clearChat(),
               ),
             ),
+            const SizedBox(width: 14),
           ],
         ),
         body: Column(
@@ -795,78 +854,83 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
               child: chatState.messages.isEmpty
                   ? Center(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            // Dynamic Benzene Bond Formation Animation (No mascot)
-                            const BenzeneLoadingIndicator(
-                              size: 110,
-                              showMicrocopy: false,
+                            LiquidGlassContainer(
+                              borderRadius: 28,
+                              enableBlur: false,
+                              padding: const EdgeInsets.all(16),
+                              backgroundColor: Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerLow,
+                              child: const BenzeneLoadingIndicator(
+                                size: 64,
+                                showMicrocopy: false,
+                                animate: true,
+                              ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 18),
                             Text(
-                              'Ask ChemBuddy',
+                              'What are we studying?',
                               style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 22,
+                                letterSpacing: -0.5,
                                 color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Ask chemistry questions or attach your course notes to study from them.',
+                              'Explore mechanisms, university answers, or attach a lecture PDF for grounded notes.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                                 fontSize: 13.5,
-                                height: 1.4,
+                                height: 1.42,
                               ),
                             ),
                             const SizedBox(height: 18),
                             SpringPress(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  side: BorderSide(
-                                    color: Theme.of(context).colorScheme.primary
-                                        .withValues(alpha: 0.5),
-                                  ),
+                              child: FilledButton.tonalIcon(
+                                style: FilledButton.styleFrom(
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
+                                    borderRadius: BorderRadius.circular(999),
                                   ),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 10,
+                                    horizontal: 18,
+                                    vertical: 11,
                                   ),
                                 ),
                                 onPressed: _pickPdf,
-                                icon: Icon(
-                                  Icons.upload_file,
-                                  color: Theme.of(context).colorScheme.primary,
+                                icon: const Icon(
+                                  Icons.upload_file_rounded,
                                   size: 18,
                                 ),
-                                label: Text(
+                                label: const Text(
                                   'Attach PDF Study Material',
                                   style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
                                     fontWeight: FontWeight.w700,
+                                    fontSize: 13,
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 26),
                             Align(
                               alignment: Alignment.centerLeft,
                               child: Text(
-                                'Suggested Topics:',
+                                'Try asking',
                                 style: TextStyle(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -935,77 +999,47 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
                                       vertical: 12,
                                     ),
                                     decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          Theme.of(context).colorScheme.primary,
-                                          Theme.of(context).colorScheme.primary,
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
                                       borderRadius: const BorderRadius.only(
-                                        topLeft: Radius.circular(20),
-                                        topRight: Radius.circular(20),
-                                        bottomLeft: Radius.circular(20),
-                                        bottomRight: Radius.circular(4),
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary
-                                              .withValues(alpha: 0.28),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 3),
-                                        ),
-                                      ],
-                                      border: Border.all(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary
-                                            .withValues(alpha: 0.35),
-                                        width: 0.8,
+                                        topLeft: Radius.circular(22),
+                                        topRight: Radius.circular(22),
+                                        bottomLeft: Radius.circular(22),
+                                        bottomRight: Radius.circular(6),
                                       ),
                                     ),
                                     child: Text(
                                       msg.content,
                                       style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onPrimary,
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w500,
-                                        height: 1.4,
+                                        height: 1.42,
                                         letterSpacing: -0.1,
                                       ),
                                     ),
                                   )
                                 : Container(
-                                    padding: const EdgeInsets.all(16),
+                                    padding: const EdgeInsets.all(18),
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .surfaceContainerLow,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.surfaceContainerLow,
                                       borderRadius: const BorderRadius.only(
-                                        topLeft: Radius.circular(20),
-                                        topRight: Radius.circular(20),
-                                        bottomLeft: Radius.circular(4),
-                                        bottomRight: Radius.circular(20),
+                                        topLeft: Radius.circular(22),
+                                        topRight: Radius.circular(22),
+                                        bottomLeft: Radius.circular(6),
+                                        bottomRight: Radius.circular(22),
                                       ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.3,
-                                          ),
-                                          blurRadius: 12,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
                                       border: Border.all(
                                         color: Theme.of(context)
                                             .colorScheme
-                                            .primary,
-                                        width: 0.8,
+                                            .outlineVariant
+                                            .withValues(alpha: 0.38),
+                                        width: 0.75,
                                       ),
                                     ),
                                     child: Column(
@@ -1440,91 +1474,58 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
                 },
               ),
 
-            // Input Bar snugly seated directly next to the bottom navigation bar
+            // Clean iOS / Pixel Floating Pill Composer
             Builder(
               builder: (context) {
+                final colors = Theme.of(context).colorScheme;
                 return LiquidGlassContainer(
-                  margin: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-                  padding: const EdgeInsets.all(9),
+                  margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
                   borderRadius: 30,
-                  blurSigma: 14,
+                  enableBlur: false,
+                  backgroundColor: colors.surfaceContainer,
+                  borderColor: _isListening
+                      ? AppColors.adaptive(
+                          context,
+                          AppColors.statusDanger,
+                        ).withValues(alpha: 0.6)
+                      : colors.outlineVariant.withValues(alpha: 0.45),
+                  shadows: const [],
                   child: Row(
                     children: [
                       Expanded(
                         child: TextField(
                           controller: _controller,
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface,
+                            color: colors.onSurface,
                             fontSize: 14.5,
                             height: 1.4,
                           ),
                           decoration: InputDecoration(
                             hintText: _isListening
-                                ? 'Listening to your voice...'
+                                ? 'Listening to your voice…'
                                 : chatState.hasActiveDocument
-                                ? 'Ask about ${chatState.activeDocumentName}...'
-                                : 'Ask any chemistry question...',
+                                ? 'Ask about ${chatState.activeDocumentName}…'
+                                : 'Ask any chemistry question…',
                             hintStyle: TextStyle(
                               color: _isListening
                                   ? AppColors.adaptive(
                                       context,
                                       AppColors.statusDanger,
                                     )
-                                  : Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                              fontSize: 13.5,
+                                  : colors.onSurfaceVariant,
+                              fontSize: 14,
                               fontWeight: _isListening
                                   ? FontWeight.w600
-                                  : FontWeight.normal,
+                                  : FontWeight.w400,
                             ),
-                            filled: true,
-                            fillColor: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHigh,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: BorderSide(
-                                color: _isListening
-                                    ? AppColors.adaptive(
-                                        context,
-                                        AppColors.statusDanger,
-                                      )
-                                    : Theme.of(context)
-                                          .colorScheme
-                                          .outlineVariant,
-                                width: 0.8,
-                              ),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: BorderSide(
-                                color: _isListening
-                                    ? AppColors.adaptive(
-                                        context,
-                                        AppColors.statusDanger,
-                                      )
-                                    : Theme.of(context)
-                                          .colorScheme
-                                          .outlineVariant,
-                                width: 0.8,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: BorderSide(
-                                color: _isListening
-                                    ? AppColors.adaptive(
-                                        context,
-                                        AppColors.statusDanger,
-                                      )
-                                    : Theme.of(context).colorScheme.primary,
-                                width: 1.2,
-                              ),
-                            ),
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
                             contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 12,
+                              horizontal: 14,
+                              vertical: 10,
                             ),
                           ),
                           onSubmitted: (_) {
@@ -1535,105 +1536,53 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
                           },
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Material(
-                        color: _isListening
-                            ? AppColors.adaptive(
-                                context,
-                                AppColors.statusDanger,
-                              ).withValues(alpha: 0.2)
-                            : Theme.of(context)
-                                  .colorScheme
-                                  .surfaceContainerHigh,
-                        shape: const CircleBorder(),
-                        child: SpringPress(
+                      const SizedBox(width: 4),
+                      SpringPress(
+                        child: Material(
+                          color: _isListening
+                              ? AppColors.adaptive(
+                                  context,
+                                  AppColors.statusDanger,
+                                ).withValues(alpha: 0.16)
+                              : colors.surfaceContainerHigh,
+                          shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: _toggleListening,
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: _isListening
-                                      ? AppColors.adaptive(
-                                          context,
-                                          AppColors.statusDanger,
-                                        )
-                                      : Theme.of(context)
-                                            .colorScheme
-                                            .outlineVariant,
-                                  width: _isListening ? 1.5 : 0.8,
-                                ),
-                              ),
+                            child: SizedBox(
+                              width: 40,
+                              height: 40,
                               child: Icon(
                                 _isListening
-                                    ? Icons.mic
+                                    ? Icons.mic_rounded
                                     : Icons.mic_none_rounded,
                                 color: _isListening
                                     ? AppColors.adaptive(
                                         context,
                                         AppColors.statusDanger,
                                       )
-                                    : Theme.of(context).colorScheme.primary,
+                                    : colors.onSurfaceVariant,
                                 size: 20,
                               ),
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          gradient: chatState.isLoading
-                              ? null
-                              : LinearGradient(
-                                  colors: [
-                                    Theme.of(context).colorScheme.primary,
-                                    Theme.of(context).colorScheme.primary,
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                          color: chatState.isLoading
-                              ? Theme.of(context).colorScheme.primary
-                                    .withValues(alpha: 0.35)
-                              : null,
-                          shape: BoxShape.circle,
-                          boxShadow: chatState.isLoading
-                              ? null
-                              : [
-                                  BoxShadow(
-                                    color: Theme.of(context).colorScheme.primary
-                                        .withValues(alpha: 0.35),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                        ),
-                        child: SpringPress(
-                          child: IconButton(
-                            icon: chatState.isLoading
-                                ? SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onPrimary,
-                                    ),
-                                  )
-                                : Icon(
-                                    Icons.arrow_upward_rounded,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onPrimary,
-                                    size: 20,
-                                  ),
+                      const SizedBox(width: 6),
+                      SpringPress(
+                        child: SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(40, 40),
+                              shape: const CircleBorder(),
+                              backgroundColor: colors.primary,
+                              foregroundColor: colors.onPrimary,
+                              disabledBackgroundColor:
+                                  colors.surfaceContainerHighest,
+                            ),
                             onPressed: chatState.isLoading
                                 ? null
                                 : () {
@@ -1642,6 +1591,19 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
                                     }
                                     _sendMessage();
                                   },
+                            child: chatState.isLoading
+                                ? SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.arrow_upward_rounded,
+                                    size: 20,
+                                  ),
                           ),
                         ),
                       ),
@@ -1708,46 +1670,43 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
       return const SizedBox.shrink();
     }
 
+    final colors = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(top: 8, bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.only(top: 12, bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
-          width: 0.8,
-        ),
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
           Icon(
-            Icons.auto_awesome,
-            color: Theme.of(context).colorScheme.primary,
-            size: 18,
+            Icons.style_outlined,
+            color: colors.primary,
+            size: 17,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Extracted Key Concepts',
+                  'Key Concepts',
                   style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
+                    color: colors.onSurface,
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  terms.join(' • '),
+                  terms.join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
+                    color: colors.onSurfaceVariant,
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -1755,25 +1714,22 @@ class _AskChemBuddyScreenState extends ConsumerState<AskChemBuddyScreen>
           ),
           const SizedBox(width: 8),
           SpringPress(
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                foregroundColor: Theme.of(context)
-                    .colorScheme
-                    .onPrimaryContainer,
+            child: FilledButton.tonal(
+              style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
+                  horizontal: 12,
+                  vertical: 7,
                 ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(999),
                 ),
-                elevation: 0,
               ),
               onPressed: () => _oneTapSaveFlashcards(msg, terms),
               child: const Text(
-                '1-Tap Deck',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+                'Save Deck',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
               ),
             ),
           ),
@@ -1881,37 +1837,42 @@ class _SuggestionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return SpringPress(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
+      child: Material(
+        color: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: 0.35),
+            width: 0.75,
           ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.subdirectory_arrow_right,
-                size: 16,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: colors.onSurface,
+                    ),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.north_east_rounded,
+                  size: 15,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1931,29 +1892,26 @@ class _ActionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(20),
+      color: colors.surfaceContainer,
+      borderRadius: BorderRadius.circular(999),
       child: SpringPress(
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(999),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  icon,
-                  size: 14,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+                Icon(icon, size: 14, color: colors.onSurfaceVariant),
                 const SizedBox(width: 5),
                 Text(
                   label,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: colors.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1972,57 +1930,67 @@ class _AiModeChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.trailingDropdown = false,
   });
   final IconData icon;
   final String label;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool trailingDropdown;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      selected: selected,
-      child: SpringPress(
-        child: Material(
-          color: selected
-              ? colors.primary
-              : colors.surfaceContainerHigh.withValues(alpha: .65),
-          borderRadius: BorderRadius.circular(22),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(22),
-            onTap: () {
-              AppHaptics.selection();
-              onTap();
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    size: 15,
-                    color: selected
-                        ? colors.onPrimary
-                        : colors.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: selected
-                          ? colors.onPrimary
-                          : colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+    final fg = selected ? colors.onSecondaryContainer : colors.onSurfaceVariant;
+    final content = AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: selected ? colors.secondaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13.5, color: fg),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              letterSpacing: -0.1,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: fg,
             ),
           ),
-        ),
+          if (trailingDropdown) ...[
+            const SizedBox(width: 2),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: fg),
+          ],
+        ],
       ),
+    );
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: onTap == null
+          ? content
+          : SpringPress(
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () {
+                    AppHaptics.selection();
+                    onTap!();
+                  },
+                  child: content,
+                ),
+              ),
+            ),
     );
   }
 }

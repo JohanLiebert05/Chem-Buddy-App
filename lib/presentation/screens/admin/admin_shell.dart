@@ -3,6 +3,7 @@ import '../../../core/widgets/expressive_motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/hex_background.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../shell/main_shell.dart';
 import 'admin_dashboard_screen.dart';
 import 'student_management_screen.dart';
@@ -94,13 +95,32 @@ class _AdminShellState extends State<AdminShell> {
       );
     }
 
+    final colors = Theme.of(context).colorScheme;
+    final useRail = MediaQuery.sizeOf(context).width >= 880;
+    final bodyContent = PageView(
+      controller: _pages,
+      physics: const BouncingScrollPhysics(),
+      onPageChanged: (i) => setState(() => _currentIndex = i),
+      children: [
+        for (final tab in _tabs)
+          useRail
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1180),
+                    child: tab,
+                  ),
+                )
+              : tab,
+      ],
+    );
+
     return HexBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: Text(
             'Admin Console',
-            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+            style: TextStyle(color: colors.primary),
           ),
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -108,65 +128,101 @@ class _AdminShellState extends State<AdminShell> {
             SpringPress(
               child: TextButton.icon(
                 onPressed: () => setState(() => _studentView = true),
-                icon: Icon(
-                  Icons.swap_horiz,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+                icon: Icon(Icons.swap_horiz, color: colors.primary),
                 label: Text(
                   'Student View',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  style: TextStyle(color: colors.primary),
                 ),
               ),
             ),
           ],
         ),
-        body: PageView(
-          controller: _pages,
-          physics: const BouncingScrollPhysics(),
-          onPageChanged: (i) => setState(() => _currentIndex = i),
-          children: _tabs,
-        ),
-        bottomNavigationBar: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: ColoredBox(
-              color: const Color(0xE01A1C22),
-              child: NavigationBar(
-                height: 68,
-                backgroundColor: Colors.transparent,
-                indicatorColor: Theme.of(context).colorScheme.primary
-                    .withValues(alpha: 0.22),
-                selectedIndex: _currentIndex,
-                onDestinationSelected: _goTo,
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.dashboard_outlined),
-                    selectedIcon: Icon(Icons.dashboard),
-                    label: 'Dashboard',
+        body: useRail
+            ? Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 6, 14),
+                    child: LiquidGlassContainer(
+                      borderRadius: 28,
+                      blurSigma: 20,
+                      enableBlur: true,
+                      backgroundColor: colors.surfaceContainer,
+                      child: NavigationRail(
+                        backgroundColor: Colors.transparent,
+                        selectedIndex: _currentIndex,
+                        onDestinationSelected: _goTo,
+                        labelType: NavigationRailLabelType.all,
+                        destinations: const [
+                          NavigationRailDestination(
+                            icon: Icon(Icons.dashboard_outlined),
+                            selectedIcon: Icon(Icons.dashboard),
+                            label: Text('Dashboard'),
+                          ),
+                          NavigationRailDestination(
+                            icon: Icon(Icons.people_outline),
+                            selectedIcon: Icon(Icons.people),
+                            label: Text('Students'),
+                          ),
+                          NavigationRailDestination(
+                            icon: Icon(Icons.article_outlined),
+                            selectedIcon: Icon(Icons.article),
+                            label: Text('Content'),
+                          ),
+                          NavigationRailDestination(
+                            icon: Icon(Icons.auto_awesome_outlined),
+                            selectedIcon: Icon(Icons.auto_awesome),
+                            label: Text('Knowledge'),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  NavigationDestination(
-                    icon: Icon(Icons.people_outline),
-                    selectedIcon: Icon(Icons.people),
-                    label: 'Students',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.article_outlined),
-                    selectedIcon: Icon(Icons.article),
-                    label: 'Content',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.auto_awesome_outlined),
-                    selectedIcon: Icon(Icons.auto_awesome),
-                    label: 'Knowledge',
-                  ),
+                  Expanded(child: bodyContent),
                 ],
+              )
+            : bodyContent,
+        bottomNavigationBar: useRail
+            ? null
+            : SafeArea(
+                top: false,
+                minimum: const EdgeInsets.only(bottom: 10),
+                child: LiquidGlassContainer(
+                  margin: const EdgeInsets.symmetric(horizontal: 14),
+                  borderRadius: 30,
+                  blurSigma: 20,
+                  enableBlur: true,
+                  backgroundColor: colors.surfaceContainer,
+                  child: NavigationBar(
+                    height: 68,
+                    backgroundColor: Colors.transparent,
+                    indicatorColor: colors.secondaryContainer,
+                    selectedIndex: _currentIndex,
+                    onDestinationSelected: _goTo,
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.dashboard_outlined),
+                        selectedIcon: Icon(Icons.dashboard),
+                        label: 'Dashboard',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.people_outline),
+                        selectedIcon: Icon(Icons.people),
+                        label: 'Students',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.article_outlined),
+                        selectedIcon: Icon(Icons.article),
+                        label: 'Content',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.auto_awesome_outlined),
+                        selectedIcon: Icon(Icons.auto_awesome),
+                        label: 'Knowledge',
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

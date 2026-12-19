@@ -16,6 +16,7 @@ import '../../services/reaction_predictor_service.dart';
 import '../widgets/chemdraw_guide_dialog.dart';
 import 'ask_chembuddy_screen.dart';
 import 'organic_reaction_predictor_screen.dart';
+import 'spectroscopy_prediction_screen.dart';
 
 /// Mobile-First Chemical Sketcher (ChemDraw Alternative)
 /// Optimized for mobile touchscreens with generous hitboxes, haptic snaps,
@@ -39,33 +40,135 @@ class _ChemSketcherScreenState extends State<ChemSketcherScreen> {
   bool _isPredicting = false;
   bool _multiReactantMode = true;
 
+  static const Map<String, String> _offlineNameToSmiles = {
+    'benzene': 'c1ccccc1',
+    'toluene': 'Cc1ccccc1',
+    'phenol': 'Oc1ccccc1',
+    'aniline': 'Nc1ccccc1',
+    'anisole': 'COc1ccccc1',
+    'nitrobenzene': 'O=[N+]([O-])c1ccccc1',
+    'benzaldehyde': 'O=Cc1ccccc1',
+    'acetophenone': 'CC(=O)c1ccccc1',
+    'benzoic acid': 'O=C(O)c1ccccc1',
+    'aspirin': 'CC(=O)Oc1ccccc1C(=O)O',
+    'ethanol': 'CCO',
+    'methanol': 'CO',
+    'acetone': 'CC(=O)C',
+    'acetic acid': 'CC(=O)O',
+    'ethyl acetate': 'CCOC(=O)C',
+    '2-bromopropane': 'CC(Br)C',
+    'tert-butyl bromide': 'CC(C)(C)Br',
+    '1,3-butadiene': 'C=CC=C',
+    'cyclohexene': 'C1=CCCCC1',
+  };
+
+  String _resolveNameOrSmiles(String raw) {
+    final trimmed = raw.trim();
+    return _offlineNameToSmiles[trimmed.toLowerCase()] ?? trimmed;
+  }
+
+  Future<void> _sendToReactionLab() async {
+    final smiles = await _getSmiles();
+    if (!mounted) return;
+    if (smiles.isEmpty) {
+      await _drawingNotice(
+        'Draw a substrate first',
+        'Sketch a reactant or choose a template before sending it to the Reaction Predictor.',
+      );
+      return;
+    }
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            OrganicReactionPredictorScreen(initialReactantsSmiles: smiles),
+      ),
+    );
+  }
+
+  Future<void> _sendToSpectraPredictor() async {
+    final smiles = await _getSmiles();
+    if (!mounted) return;
+    if (smiles.isEmpty) {
+      await _drawingNotice(
+        'Draw a molecule first',
+        'Sketch a single structure before predicting its ¹H and ¹³C NMR spectra.',
+      );
+      return;
+    }
+    if (smiles.contains('.')) {
+      await _drawingNotice(
+        'Single molecule required',
+        'NMR simulation expects one connected structure. Clear extra fragments or use Undo first.',
+      );
+      return;
+    }
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SpectroscopyPredictionScreen(initialSmiles: smiles),
+      ),
+    );
+  }
+
   void _showLoadSmilesDialog() {
     final controller = TextEditingController();
+    const quickChips = [
+      ('Benzene', 'c1ccccc1'),
+      ('Toluene', 'Cc1ccccc1'),
+      ('Anisole', 'COc1ccccc1'),
+      ('Acetone', 'CC(=O)C'),
+      ('Ethyl acetate', 'CCOC(=O)C'),
+      ('2-Bromopropane', 'CC(Br)C'),
+    ];
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
         title: Text(
-          'Load SMILES',
+          'Load SMILES or Common Name',
           style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         ),
-        content: TextField(
-          controller: controller,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
-            fontFamily: 'monospace',
-          ),
-          decoration: InputDecoration(
-            hintText: 'Paste SMILES here...',
-            hintStyle: TextStyle(
-              color: AppColors.readableText(context, Colors.grey),
-            ),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.grey),
-            ),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.cyan),
-            ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: controller,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontFamily: 'monospace',
+                ),
+                decoration: InputDecoration(
+                  hintText: 'e.g. CCO, Cc1ccccc1, or "toluene"',
+                  hintStyle: TextStyle(
+                    color: AppColors.readableText(context, Colors.grey),
+                  ),
+                  enabledBorder: const UnderlineInputBorder(
+                    borderSide: BorderSide(color: Colors.grey),
+                  ),
+                  focusedBorder: const UnderlineInputBorder(
+                    borderSide: BorderSide(color: Colors.cyan),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final (label, smi) in quickChips)
+                    ActionChip(
+                      label: Text(label, style: const TextStyle(fontSize: 11.5)),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _loadSmiles(smi);
+                      },
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
         actions: [
@@ -88,8 +191,8 @@ class _ChemSketcherScreenState extends State<ChemSketcherScreen> {
               ),
               onPressed: () {
                 Navigator.pop(ctx);
-                if (controller.text.isNotEmpty) {
-                  _loadSmiles(controller.text);
+                if (controller.text.trim().isNotEmpty) {
+                  _loadSmiles(_resolveNameOrSmiles(controller.text));
                 }
               },
               child: const Text('Load'),
@@ -917,7 +1020,7 @@ class _ChemSketcherScreenState extends State<ChemSketcherScreen> {
                           context,
                           AppColors.accentCyan,
                         ),
-                        foregroundColor: const Color(0xFF0B0F19),
+                        foregroundColor: AppColors.onAdaptive(context),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -1657,6 +1760,12 @@ class _ChemSketcherScreenState extends State<ChemSketcherScreen> {
                   case 'rdkit':
                     _analyzeWithRdkit();
                     break;
+                  case 'rxn_lab':
+                    _sendToReactionLab();
+                    break;
+                  case 'spectra_lab':
+                    _sendToSpectraPredictor();
+                    break;
                   case 'multi_reactant':
                     setState(() => _multiReactantMode = !_multiReactantMode);
                     break;
@@ -1724,6 +1833,46 @@ class _ChemSketcherScreenState extends State<ChemSketcherScreen> {
                       SizedBox(width: 10),
                       Text(
                         'Estimated molecular properties',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'rxn_lab',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.science_outlined,
+                        color: Theme.of(context).colorScheme.tertiary,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Send to Reaction Predictor (Reagents)',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'spectra_lab',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.graphic_eq_rounded,
+                        color: Theme.of(context).colorScheme.secondary,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Simulate ¹H / ¹³C NMR Spectrum',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 13,
@@ -1860,7 +2009,7 @@ class _ChemSketcherScreenState extends State<ChemSketcherScreen> {
                               context,
                               AppColors.accentCyan,
                             ),
-                            foregroundColor: const Color(0xFF0B0F19),
+                            foregroundColor: AppColors.onAdaptive(context),
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -1885,6 +2034,21 @@ class _ChemSketcherScreenState extends State<ChemSketcherScreen> {
                             ),
                           ),
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    // NMR Spectra handoff
+                    SpringPress(
+                      child: IconButton.filledTonal(
+                        tooltip: 'Simulate ¹H / ¹³C NMR',
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(38, 38),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: _sendToSpectraPredictor,
+                        icon: const Icon(Icons.graphic_eq_rounded, size: 17),
                       ),
                     ),
                     const SizedBox(width: 6),

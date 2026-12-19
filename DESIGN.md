@@ -1,49 +1,40 @@
-# ChemBuddy Design System (v3.0)
+# ChemBuddy Design System (v4.1 — Pixel Material 3 Expressive + Fluid Spring Motion)
 
-This document establishes the authoritative design tokens, atomic component specifications, and layout guidelines for ChemBuddy — the 10/10 Chemistry Study Companion for MSc Chemistry students.
+This document establishes the design tokens, motion physics, and layout guidelines for ChemBuddy — crafted with calm editorial hierarchy, responsive spring motion, and zero visual clutter.
 
 ---
 
-## Color Palette & Tokens
+## Color & Tonal Surface System
 
-ChemBuddy uses a deep, focused dark-mode aesthetic tuned for prolonged academic study without eye fatigue, accented with luminescent chemistry violet and indigo gradients.
+ChemBuddy uses Material 3 Expressive `DynamicSchemeVariant.tonalSpot` tonal elevation for both Dark and Light modes, avoiding hyper-saturated neon purples, colored card borders, or heavy black shadows.
 
-### Surface & Background Tokens
-
-| Token | Hex Value | Semantic Purpose |
+### Dark Tonal Surface Ladder
+| Role | Base Tone | Purpose |
 |:---|:---|:---|
-| `bg-0` | `#0A0914` | Deepest canvas background. Base layer beneath all screens. |
-| `bg-1` | `#131127` | Standard card and container surface. |
-| `bg-2` | `#1E1B38` | Elevated surfaces, floating dialogs, input fields, and active chips. |
-| `card` | `rgba(19, 17, 39, 0.88)` | Translucent glassmorphic card fill with blur filter. |
+| `surfaceContainerLowest` | `#0B0C0E` | Deepest recessed wells and tracks |
+| `surface` | `#101114` (+2.5% seed tint) | App scaffold canvas with soft top atmospheric wash |
+| `surfaceContainerLow` | `#16181D` (+3.5% seed tint) | Primary cards, grouped containers, assistant messages |
+| `surfaceContainer` | `#1B1D23` (+4.5% seed tint) | Floating dock, pill search bars, segmented controls, inner wells |
+| `surfaceContainerHigh` | `#22252C` (+5.5% seed tint) | Interactive secondary controls and chips |
+| `surfaceContainerHighest` | `#2B2E37` (+7.0% seed tint) | Progress tracks and elevated pill badges |
 
-### Border Tokens
-
-| Token | Hex / Value | Semantic Purpose |
+### Light Tonal Surface Ladder
+| Role | Base Tone | Purpose |
 |:---|:---|:---|
-| `borderSubtle` | `rgba(255, 255, 255, 0.08)` | Standard hairline borders for cards and dividers. |
-| `borderHighlight` | `rgba(167, 139, 250, 0.28)` | Focus borders, active cards, and selected state outlines. |
-| `borderAccent` | `rgba(139, 92, 246, 0.50)` | Elevated interactive borders and highlighted CTAs. |
+| `surface` | `#F6F7FB` | Crisp daylight scaffold canvas |
+| `surfaceContainerLow` | `#FFFFFF` | Clean elevated cards with subtle `outlineVariant` hairline |
+| `surfaceContainer` | `#EEF1F7` | Search pills, segmented tracks, and inner tonal wells |
+| `surfaceContainerHigh` | `#E6EAF2` | Secondary interactive pills |
 
-### Brand & Accent Tokens
+---
 
-| Token | Hex Value | Semantic Purpose |
-|:---|:---|:---|
-| `brandPrimary` | `#8B5CF6` | Core vibrant violet. Primary buttons, selected tab indicators. |
-| `brandBright` | `#A78BFA` | Bright lavender. Headings, chemical formula highlights, LaTeX symbols. |
-| `brandDeep` | `#6B45FA` | Deep royal violet. Background glow gradients, active shadows. |
-| `brandGradient` | `LinearGradient([#8B5CF6, #6366F1])` | Signature ChemBuddy button and hero card gradient. |
-| `accentCyan` | `#06B6D4` | Secondary science accent. Spectroscopy and lab highlights. |
-| `accentGold` | `#F59E0B` | Study streaks, high-accuracy badges, active recall achievements. |
+## Motion & Physics System
 
-### Semantic Status Tokens
-
-| Token | Hex Value | Semantic Purpose |
-|:---|:---|:---|
-| `statusSuccess` | `#10B981` | Safe attendance (>= 75%), correct quiz answers, strong topics. |
-| `statusWarning` | `#F59E0B` | Attendance warning (65-74%), review due, moderate mastery. |
-| `statusDanger` | `#EF4444` | Attendance risk (< 65%), incorrect quiz answers, weak topics. |
-| `statusInfo` | `#60A5FA` | Lecture reminders, informational callouts, calendar events. |
+- **Tactile Press (`SpringPress`)**: Interruptible `SpringSimulation(mass: 1, stiffness: 520, damping: 35)` scaling to `0.968` with subtle specular highlight and drag cancellation.
+- **Floating Capsule Navigation**: Physics-driven sliding indicator pill (`SpringDescription(mass: 1, stiffness: 420, damping: 33)`) with velocity-coupled horizontal stretch.
+- **Spatial Page Transitions**: Material 3 Expressive `Cubic(0.2, 0.0, 0.0, 1.0)` incoming glide paired with subtle depth recession (`scale: 0.972`, `-2.5%` parallax) on the underlying route.
+- **3D Flashcard Flip**: Interruptible `SpringSimulation(mass: 1, stiffness: 280, damping: 28)` perspective Y-rotation.
+- **Zero Idle Tickers**: Decorative/status tickers (such as voice mic pulse and empty-state emblems) remain completely stopped when idle, and `FadeSlideIn` drops `Opacity`/`Transform` layers once settled.
 
 ---
 

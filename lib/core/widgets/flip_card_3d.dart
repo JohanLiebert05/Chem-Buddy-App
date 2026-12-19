@@ -3,6 +3,7 @@ import 'expressive_motion.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../theme/app_colors.dart';
 import '../utils/haptics.dart';
@@ -33,20 +34,16 @@ class FlipCard3D extends StatefulWidget {
 
 class FlipCard3DState extends State<FlipCard3D>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _animation;
+  late final AnimationController _controller = AnimationController.unbounded(
+    vsync: this,
+    value: widget.isFlipped ? 1.0 : 0.0,
+  );
+  double _target = 0.0;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration);
-    _animation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOutCubic),
-    );
-
-    if (widget.isFlipped) {
-      _controller.value = 1.0;
-    }
+    _target = widget.isFlipped ? 1.0 : 0.0;
   }
 
   @override
@@ -69,10 +66,7 @@ class FlipCard3DState extends State<FlipCard3D>
 
   void flip() {
     AppHaptics.selection();
-    if (_controller.isAnimating) {
-      return;
-    }
-    if (_controller.value < 0.5) {
+    if (_target < 0.5) {
       _flipToBack();
       widget.onFlip?.call(true);
     } else {
@@ -81,13 +75,26 @@ class FlipCard3DState extends State<FlipCard3D>
     }
   }
 
-  void _flipToBack() {
-    _controller.forward();
+  void _animateTo(double target) {
+    _target = target;
+    if (mounted && MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = target;
+      return;
+    }
+    _controller.animateWith(
+      SpringSimulation(
+        const SpringDescription(mass: 1, stiffness: 280, damping: 28),
+        _controller.value,
+        target,
+        _controller.velocity,
+      ),
+    );
   }
 
-  void _flipToFront() {
-    _controller.reverse();
-  }
+  void _flipToBack() => _animateTo(1.0);
+
+  void _flipToFront() => _animateTo(0.0);
 
   @override
   Widget build(BuildContext context) {
@@ -95,17 +102,16 @@ class FlipCard3DState extends State<FlipCard3D>
       child: GestureDetector(
         onTap: widget.canTapToFlip ? flip : null,
         child: AnimatedBuilder(
-          animation: _animation,
+          animation: _controller,
           builder: (context, child) {
-            final angle = _animation.value * math.pi;
-            final isShowingFront = angle <= (math.pi / 2);
+            final progress = _controller.value.clamp(-0.08, 1.08);
+            final angle = progress * math.pi;
+            final isShowingFront = progress <= 0.5;
 
-            // 3D perspective matrix
             final transform = Matrix4.identity()
-              ..setEntry(3, 2, 0.0012) // Perspective depth
+              ..setEntry(3, 2, 0.0011)
               ..rotateY(angle);
 
-            // Correct inversion for back of card
             if (!isShowingFront) {
               transform.rotateY(math.pi);
             }
@@ -124,40 +130,30 @@ class FlipCard3DState extends State<FlipCard3D>
   }
 
   Widget _buildCardSide(Widget content, {required bool isFront}) {
+    final colors = Theme.of(context).colorScheme;
+    final isLight = colors.brightness == Brightness.light;
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Theme.of(context).colorScheme.primary
-                .withValues(alpha: 0.12),
+            color: Colors.black.withValues(alpha: isLight ? 0.06 : 0.22),
             blurRadius: 20,
-            spreadRadius: -2,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Stack(
         children: [
           content,
-          // Subtle flip affordance badge in top-right
           Positioned(
             top: 12,
             right: 12,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHigh
-                    .withValues(alpha: 0.85),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.primary,
-                  width: 0.6,
-                ),
+                color: colors.surfaceContainerHighest.withValues(alpha: 0.9),
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -166,17 +162,17 @@ class FlipCard3DState extends State<FlipCard3D>
                     Icons.flip_camera_android_rounded,
                     size: 12,
                     color: isFront
-                        ? Theme.of(context).colorScheme.primary
+                        ? colors.onSurfaceVariant
                         : AppColors.adaptive(context, AppColors.statusSuccess),
                   ),
                   const SizedBox(width: 4),
                   Text(
                     isFront ? 'Flip' : 'Answer',
                     style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
                       color: isFront
-                          ? Theme.of(context).colorScheme.primary
+                          ? colors.onSurfaceVariant
                           : AppColors.adaptive(
                               context,
                               AppColors.statusSuccess,

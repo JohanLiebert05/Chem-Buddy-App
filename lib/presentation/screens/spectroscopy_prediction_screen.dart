@@ -7,8 +7,13 @@ import '../../core/widgets/app_card.dart';
 import '../../data/services/spectroscopy_prediction_service.dart';
 
 class SpectroscopyPredictionScreen extends StatefulWidget {
-  const SpectroscopyPredictionScreen({super.key, this.service});
+  const SpectroscopyPredictionScreen({
+    super.key,
+    this.service,
+    this.initialSmiles,
+  });
   final SpectroscopyPredictionService? service;
+  final String? initialSmiles;
   @override
   State<SpectroscopyPredictionScreen> createState() =>
       _SpectroscopyPredictionScreenState();
@@ -25,6 +30,19 @@ class _SpectroscopyPredictionScreenState
   String? _error;
   bool _busy = false, _proton = true;
   int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final initSmiles = widget.initialSmiles?.trim();
+    if (initSmiles != null && initSmiles.isNotEmpty) {
+      _compound.text = initSmiles;
+      _kind = CompoundInputKind.smiles;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _predict();
+      });
+    }
+  }
 
   @override
   void dispose() {

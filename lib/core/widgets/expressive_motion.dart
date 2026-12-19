@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
+/// Material 3 Expressive emphasized decelerate curve (fast-out, extra-smooth settle).
+const Curve kExpressiveCurve = Cubic(0.2, 0.0, 0.0, 1.0);
+
 /// A short, interruptible spring that preserves the child's gestures and semantics.
 class SpringPress extends StatefulWidget {
   const SpringPress({
     super.key,
     required this.child,
     this.enabled = true,
-    this.pressedScale = .965,
+    this.pressedScale = .968,
   });
   final Widget child;
   final bool enabled;
@@ -32,7 +35,7 @@ class _SpringPressState extends State<SpringPress>
     if (!_spring.isAnimating && (_spring.value - target).abs() < .001) return;
     _spring.animateWith(
       SpringSimulation(
-        const SpringDescription(mass: 1, stiffness: 600, damping: 38),
+        const SpringDescription(mass: 1, stiffness: 640, damping: 38),
         _spring.value,
         target,
         _spring.velocity,
@@ -106,7 +109,7 @@ class _SpringPressState extends State<SpringPress>
       },
       child: AnimatedBuilder(
         animation: _spring,
-        child: widget.child,
+        child: RepaintBoundary(child: widget.child),
         builder: (context, child) {
           final pressure = (reduced || MediaQuery.highContrastOf(context))
               ? 0.0
@@ -125,18 +128,15 @@ class _SpringPressState extends State<SpringPress>
               decoration: pressure < .001
                   ? const BoxDecoration()
                   : BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(22),
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Colors.white.withValues(alpha: pressure * .25),
-                          colors.primary.withValues(alpha: pressure * .08),
                           Colors.white.withValues(alpha: pressure * .10),
+                          colors.primary.withValues(alpha: pressure * .04),
+                          Colors.white.withValues(alpha: pressure * .04),
                         ],
-                      ),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: pressure * .45),
                       ),
                     ),
               child: child,
@@ -148,9 +148,15 @@ class _SpringPressState extends State<SpringPress>
   }
 }
 
-/// Gentle shared route motion; selected controls retain stronger local feedback.
+/// Zero-saveLayer iOS + Pixel Material 3 Expressive route transition.
+/// Uses pure GPU-composited SlideTransitions on RepaintBoundary-isolated routes
+/// with zero full-screen FadeTransition saveLayer allocations so every route
+/// push stays fluid even while the destination screen builds.
 class ExpressivePageTransitionsBuilder extends PageTransitionsBuilder {
   const ExpressivePageTransitionsBuilder();
+
+  static const Curve _iosCurve = Cubic(0.22, 1.0, 0.36, 1.0);
+
   @override
   Widget buildTransitions<T>(
     PageRoute<T> route,
@@ -162,14 +168,28 @@ class ExpressivePageTransitionsBuilder extends PageTransitionsBuilder {
     if (MediaQuery.disableAnimationsOf(context)) {
       return child;
     }
-    final settle = animation.drive(CurveTween(curve: Curves.easeOutBack));
-    final opacity = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-    return FadeTransition(
-      opacity: opacity,
-      child: ScaleTransition(
-        scale: settle.drive(Tween<double>(begin: .985, end: 1)),
-        alignment: Alignment.center,
-        child: child,
+    final incoming = CurvedAnimation(
+      parent: animation,
+      curve: _iosCurve,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final outgoing = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: _iosCurve,
+      reverseCurve: Curves.easeInCubic,
+    );
+
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: Offset.zero,
+        end: const Offset(-0.24, 0.0),
+      ).animate(outgoing),
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(1.0, 0.0),
+          end: Offset.zero,
+        ).animate(incoming),
+        child: RepaintBoundary(child: child),
       ),
     );
   }

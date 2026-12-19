@@ -15,11 +15,11 @@ class LiquidGlassContainer extends StatelessWidget {
     required this.child,
     this.padding,
     this.margin,
-    this.borderRadius = 20.0,
+    this.borderRadius = 22.0,
     this.customBorderRadius,
     this.backgroundColor,
     this.borderColor,
-    this.borderWidth = 0.8,
+    this.borderWidth = 0.75,
     this.blurSigma = 16.0,
     this.enableBlur = true,
     this.shadows,
@@ -54,58 +54,106 @@ class LiquidGlassContainer extends StatelessWidget {
         .withValues(alpha: opaque ? 1 : tokens.opacity);
     final effectiveBorder =
         borderColor ??
-        colors.primary.withValues(
-          alpha: highContrast
-              ? .65
-              : light
-              ? .14
-              : .22,
-        );
+        (light
+            ? Colors.white.withValues(alpha: highContrast ? .85 : .72)
+            : Colors.white.withValues(alpha: highContrast ? .55 : .14));
+    final outerHairline = colors.outlineVariant.withValues(
+      alpha: highContrast
+          ? .78
+          : light
+          ? .42
+          : .26,
+    );
     final effectiveShadows =
         shadows ??
-        [
-          BoxShadow(
-            color: (light ? colors.primary : Colors.black).withValues(
-              alpha: light ? .055 : .24,
-            ),
-            blurRadius: light ? 28 : 22,
-            offset: const Offset(0, 6),
-          ),
-        ];
+        (light
+            ? [
+                BoxShadow(
+                  color: colors.shadow.withValues(alpha: .045),
+                  blurRadius: 22,
+                  spreadRadius: -2,
+                  offset: const Offset(0, 8),
+                ),
+                BoxShadow(
+                  color: colors.primary.withValues(alpha: tokens.glow * .45),
+                  blurRadius: 16,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .24),
+                  blurRadius: 20,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 8),
+                ),
+              ]);
 
-    Widget content = Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        gradient: opaque
-            ? null
+    final Gradient? glassGradient = opaque
+        ? null
+        : prism.enabled
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.alphaBlend(
+                    prism.colors[0].withValues(alpha: light ? .05 : .045),
+                    effectiveBg,
+                  ),
+                  effectiveBg,
+                  Color.alphaBlend(
+                    prism.colors[2].withValues(alpha: light ? .035 : .03),
+                    effectiveBg,
+                  ),
+                ],
+              )
             : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
                   Color.alphaBlend(
-                    (light ? Colors.white : colors.primary).withValues(
-                      alpha: light ? .46 : .06,
-                    ),
+                    Colors.white.withValues(alpha: light ? .42 : .07),
                     effectiveBg,
                   ),
-                  prism.enabled
-                      ? Color.alphaBlend(
-                          prism.colors[1].withValues(alpha: light ? .045 : .04),
-                          effectiveBg,
-                        )
-                      : effectiveBg,
+                  effectiveBg,
                   Color.alphaBlend(
-                    (prism.enabled ? prism.colors[2] : colors.tertiary)
-                        .withValues(alpha: light ? .05 : .025),
+                    colors.primary.withValues(alpha: light ? .02 : .03),
                     effectiveBg,
                   ),
                 ],
-              ),
+                stops: const [0.0, 0.42, 1.0],
+              );
+
+    Widget content = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        gradient: glassGradient,
         color: opaque ? effectiveBg : null,
         borderRadius: effectiveBorderRadius,
-        border: Border.all(color: effectiveBorder, width: borderWidth),
+        border: Border.all(
+          color: borderColor != null ? effectiveBorder : outerHairline,
+          width: borderWidth,
+        ),
       ),
-      child: child,
+      foregroundDecoration: opaque
+          ? null
+          : BoxDecoration(
+              borderRadius: effectiveBorderRadius,
+              border: Border.all(
+                color: effectiveBorder.withValues(alpha: light ? .55 : .10),
+                width: 0.6,
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: light ? .28 : .06),
+                  Colors.transparent,
+                ],
+                stops: const [0.0, 0.28],
+              ),
+            ),
+      child: Material(type: MaterialType.transparency, child: child),
     );
 
     if (enableBlur && !opaque && effectiveBlur > 0) {

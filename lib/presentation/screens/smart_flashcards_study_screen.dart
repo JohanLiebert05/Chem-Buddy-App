@@ -63,22 +63,25 @@ class _SmartFlashcardsStudyScreenState
     } else if (widget.review == ReviewMode.newCards) {
       cards = service.getNewCards(
         widget.setId.isNotEmpty ? widget.setId : null,
+        30,
       );
     } else if (widget.review == ReviewMode.spacedRepetition) {
       cards = service.getSpacedRepetitionQueue(
         setId: widget.setId.isNotEmpty ? widget.setId : null,
       );
     } else if (widget.review == ReviewMode.difficult) {
-      final all = widget.setId.isNotEmpty
-          ? service.cardsFor(widget.setId)
-          : service.allCards();
-      cards = all
-          .where(
-            (c) =>
-                c.status == FlashcardUiState.difficult ||
-                c.srState == FlashcardSrState.lapse,
-          )
-          .toList();
+      cards = service.getWeakCards(
+        widget.setId.isNotEmpty ? widget.setId : null,
+      );
+    } else if (widget.review == ReviewMode.randomPractice) {
+      cards = service.getRandomPracticeCards(
+        widget.setId.isNotEmpty ? widget.setId : null,
+      );
+    } else if (widget.review == ReviewMode.testMode) {
+      cards = service.getRandomPracticeCards(
+        widget.setId.isNotEmpty ? widget.setId : null,
+        20,
+      );
     } else {
       cards = widget.setId.isNotEmpty
           ? service.cardsFor(widget.setId)
@@ -1471,12 +1474,16 @@ class _SmartFlashcardsStudyScreenState
   Color _typeColor(FlashcardType type) {
     switch (type) {
       case FlashcardType.recall:
+      case FlashcardType.definition:
         return AppColors.adaptive(context, AppColors.blue);
       case FlashcardType.understanding:
+      case FlashcardType.formula:
         return Theme.of(context).colorScheme.primary;
       case FlashcardType.application:
+      case FlashcardType.fillInBlank:
         return AppColors.adaptive(context, AppColors.accentCyan);
       case FlashcardType.comparison:
+      case FlashcardType.multipleChoice:
         return AppColors.adaptive(context, AppColors.accentGold);
       case FlashcardType.mechanism:
         return AppColors.adaptive(context, AppColors.success);
@@ -1485,20 +1492,5 @@ class _SmartFlashcardsStudyScreenState
     }
   }
 
-  String _typeLabel(FlashcardType type) {
-    switch (type) {
-      case FlashcardType.recall:
-        return 'RECALL';
-      case FlashcardType.understanding:
-        return 'CONCEPT';
-      case FlashcardType.application:
-        return 'APPLICATION';
-      case FlashcardType.comparison:
-        return 'COMPARISON';
-      case FlashcardType.mechanism:
-        return 'MECHANISM';
-      case FlashcardType.examQuestion:
-        return 'EXAM QUESTION';
-    }
-  }
+  String _typeLabel(FlashcardType type) => type.displayLabel.toUpperCase();
 }

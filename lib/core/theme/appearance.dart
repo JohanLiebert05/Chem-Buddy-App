@@ -229,16 +229,16 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     Brightness brightness = Brightness.dark,
   }) => switch (style) {
     GlassStyle.soft => GlassTokens(
-      opacity: brightness == Brightness.light ? .80 : .88,
-      blur: 12,
-      glow: brightness == Brightness.light ? .13 : .10,
+      opacity: brightness == Brightness.light ? .92 : .94,
+      blur: 14,
+      glow: brightness == Brightness.light ? .05 : .06,
     ),
     GlassStyle.crystal => GlassTokens(
-      opacity: brightness == Brightness.light ? .66 : .76,
-      blur: 20,
-      glow: brightness == Brightness.light ? .21 : .17,
+      opacity: brightness == Brightness.light ? .78 : .84,
+      blur: 22,
+      glow: brightness == Brightness.light ? .09 : .10,
     ),
-    GlassStyle.solid => const GlassTokens(opacity: 1, blur: 0, glow: .04),
+    GlassStyle.solid => const GlassTokens(opacity: 1, blur: 0, glow: .02),
   };
 
   @override

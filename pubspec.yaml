@@ -78,6 +78,7 @@ flutter:
     - assets/mechanisms/pericyclic/diels_alder/
     - assets/mechanisms/rearrangements/beckmann/
     - assets/web/
+    - assets/newsletter/
     - assets/chemistry/reactions/
     - assets/chemistry/periodic_elements.json
     - assets/chemistry/compound_structures.json

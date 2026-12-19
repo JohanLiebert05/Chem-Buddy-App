@@ -527,6 +527,9 @@
       <div class="template-item" data-template="benzene">Benzene ⌬</div>
       <div class="template-item" data-template="cyclohexane">Cyclohexane ⬡</div>
       <div class="template-item" data-template="cyclopentane">Cyclopentane ⬠</div>
+      <div class="template-item" data-template="cyclopropane">Cyclopropane △</div>
+      <div class="template-item" data-template="cyclobutane">Cyclobutane □</div>
+      <div class="template-item" data-template="cycloheptane">Cycloheptane</div>
       <div class="template-item" data-template="naphthalene">Naphthalene</div>
       <div class="template-item" data-template="pyridine">Pyridine</div>
       <div class="template-item" data-template="indole">Indole</div>
@@ -922,7 +925,9 @@
             { label: '—OCH₃', code: 'OMe' },
             { label: '—SO₃H', code: 'SO3H' },
             { label: '—CF₃', code: 'CF3' },
-            { label: '—Ph', code: 'Ph' }
+            { label: '—Ph', code: 'Ph' },
+            { label: '—Boc', code: 'Boc' },
+            { label: '—OTBS', code: 'OTBS' }
           ];
           groups.forEach(g => {
             const btn = document.createElement('button');
@@ -937,6 +942,8 @@
             { label: '⊖ –1', tool: 'charge_neg', cls: 'charge-minus' },
             { label: '⊕ +2', tool: 'charge_pos2', cls: 'charge-plus' },
             { label: '⊖ –2', tool: 'charge_neg2', cls: 'charge-minus' },
+            { label: '• Radical', tool: 'charge_radical' },
+            { label: '•• Lone Pair', tool: 'charge_lonepair' },
             { label: '⟲ Reset', tool: 'charge_zero' }
           ];
           chargeTools.forEach(ct => {
@@ -1072,7 +1079,16 @@
           addBond(c.id, f2.id, 1);
           addBond(c.id, f3.id, 1);
         } else if (fg === 'Ph') {
-          loadBenzeneTemplate(cx + 60, cy);
+          const ring = loadBenzeneTemplate(cx + 95, cy);
+          if (attachAtom && ring && ring[3]) addBond(attachAtom.id, ring[3].id, 1);
+        } else if (fg === 'Boc') {
+          const cCarb = loadBocTemplate(cx + BOND_LENGTH, cy);
+          if (attachAtom && cCarb) addBond(attachAtom.id, cCarb.id, 1);
+        } else if (fg === 'OTBS') {
+          const o = addAtom('O', cx + BOND_LENGTH, cy);
+          if (attachAtom) addBond(attachAtom.id, o.id, 1);
+          const si = loadTbsTemplate(o.x + BOND_LENGTH, cy);
+          if (si) addBond(o.id, si.id, 1);
         }
 
         redraw();
@@ -1125,6 +1141,7 @@
           'wedge': 'Wedge Bond', 'dash': 'Dash Bond', 'rxn-arrow': 'Reaction Arrow',
           'eraser': 'Eraser', 'select': 'Selection / Move', 'charge_pos': '+1 Charge',
           'charge_neg': '–1 Charge', 'charge_pos2': '+2 Charge', 'charge_neg2': '–2 Charge',
+          'charge_radical': 'Radical (•)', 'charge_lonepair': 'Lone Pair (••)',
           'charge_zero': 'Reset Charge'
         };
         document.getElementById('hud-mode').textContent = toolNames[state.activeTool] || state.selectedAtom;
@@ -1170,6 +1187,15 @@
             break;
           case 'cyclopentane':
             loadRingTemplate(5, cx, cy, false);
+            break;
+          case 'cyclopropane':
+            loadRingTemplate(3, cx, cy, false);
+            break;
+          case 'cyclobutane':
+            loadRingTemplate(4, cx, cy, false);
+            break;
+          case 'cycloheptane':
+            loadRingTemplate(7, cx, cy, false);
             break;
           case 'pyridine':
             loadPyridineTemplate(cx, cy);
@@ -1241,7 +1267,7 @@
       }
 
       function loadRingTemplate(n, cx, cy, alternating = false) {
-        const r = n === 5 ? 42 : 48;
+        const r = n === 3 ? 34 : n === 4 ? 38 : n === 5 ? 42 : n === 7 ? 54 : 48;
         const atoms = [];
         for (let i = 0; i < n; i++) {
           const angle = (i * 2 * Math.PI / n) - Math.PI / 2;
@@ -1419,10 +1445,35 @@
       }
 
       function loadSteroidTemplate(cx, cy) {
-        const ringA = loadRingTemplate(6, cx - 80, cy + 20, false);
-        const ringB = loadRingTemplate(6, cx - 35, cy + 20, false);
-        const ringC = loadRingTemplate(6, cx + 10, cy - 10, false);
-        const ringD = loadRingTemplate(5, cx + 55, cy - 10, false);
+        // True fused 17-carbon gonane tetracyclic A/B/C/D core (0 disconnected fragments)
+        const s = 38;
+        const h = s * 0.866;
+        // Ring A (6-membered: c1..c5, c10)
+        const c1  = addAtom('C', cx - 2.5 * s, cy - 0.5 * h);
+        const c2  = addAtom('C', cx - 3.0 * s, cy + 0.5 * h);
+        const c3  = addAtom('C', cx - 2.5 * s, cy + 1.5 * h);
+        const c4  = addAtom('C', cx - 1.5 * s, cy + 1.5 * h);
+        const c5  = addAtom('C', cx - 1.0 * s, cy + 0.5 * h);
+        const c10 = addAtom('C', cx - 1.5 * s, cy - 0.5 * h);
+        // Ring B fused on c5-c10 (adds c6, c7, c8, c9)
+        const c6  = addAtom('C', cx - 0.0 * s, cy + 1.0 * h);
+        const c7  = addAtom('C', cx + 0.9 * s, cy + 0.5 * h);
+        const c8  = addAtom('C', cx + 0.9 * s, cy - 0.5 * h);
+        const c9  = addAtom('C', cx - 0.5 * s, cy - 0.8 * h);
+        // Ring C fused on c8-c9 (adds c11, c12, c13, c14)
+        const c11 = addAtom('C', cx - 0.2 * s, cy - 1.8 * h);
+        const c12 = addAtom('C', cx + 0.9 * s, cy - 2.1 * h);
+        const c13 = addAtom('C', cx + 1.7 * s, cy - 1.3 * h);
+        const c14 = addAtom('C', cx + 1.8 * s, cy - 0.4 * h);
+        // Ring D (5-membered) fused on c13-c14 (adds c15, c16, c17)
+        const c15 = addAtom('C', cx + 2.8 * s, cy - 0.3 * h);
+        const c16 = addAtom('C', cx + 3.2 * s, cy - 1.2 * h);
+        const c17 = addAtom('C', cx + 2.6 * s, cy - 1.9 * h);
+
+        [[c1,c2],[c2,c3],[c3,c4],[c4,c5],[c5,c10],[c10,c1],
+         [c5,c6],[c6,c7],[c7,c8],[c8,c9],[c9,c10],
+         [c9,c11],[c11,c12],[c12,c13],[c13,c14],[c14,c8],
+         [c14,c15],[c15,c16],[c16,c17],[c17,c13]].forEach(([a,b]) => addBond(a.id, b.id, 1));
       }
 
       function loadBocTemplate(cx, cy) {
@@ -1439,6 +1490,7 @@
         addBond(cTert.id, me1.id, 1);
         addBond(cTert.id, me2.id, 1);
         addBond(cTert.id, me3.id, 1);
+        return cCarb;
       }
 
       function loadTbsTemplate(cx, cy) {
@@ -1455,6 +1507,7 @@
         addBond(cTert.id, me3.id, 1);
         addBond(cTert.id, me4.id, 1);
         addBond(cTert.id, me5.id, 1);
+        return si;
       }
 
       // 13. Drawing & Canvas Rendering
@@ -1683,6 +1736,21 @@
       function drawAtom(atom) {
         ctx.save();
         const isSelected = state.selectedAtoms.includes(atom.id);
+        const isInvalid = state.checkReport && Array.isArray(state.checkReport.invalidAtomIds) && state.checkReport.invalidAtomIds.includes(atom.id);
+
+        // Live valence error halo
+        if (isInvalid) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.18)';
+          ctx.strokeStyle = '#EF4444';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(atom.x, atom.y, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
 
         // Highlight ring if selected
         if (isSelected) {
@@ -1697,9 +1765,9 @@
 
         if (isCarbonVertex) {
           // Draw subtle circular node
-          ctx.fillStyle = '#CBD5E1';
+          ctx.fillStyle = isInvalid ? '#EF4444' : '#CBD5E1';
           ctx.beginPath();
-          ctx.arc(atom.x, atom.y, 3.5, 0, Math.PI * 2);
+          ctx.arc(atom.x, atom.y, isInvalid ? 4.5 : 3.5, 0, Math.PI * 2);
           ctx.fill();
         } else {
           // Clear background under heteroatom
@@ -1709,13 +1777,13 @@
           ctx.fill();
 
           // Render element symbol with CPK color
-          const color = ({C:'#243244',H:'#334155',N:'#1D4ED8',O:'#B91C1C',S:'#896000',P:'#9A3412',F:'#15803D',Cl:'#15803D',Br:'#9A3412',I:'#7E22CE'})[atom.element] || '#334155';
+          const color = ({C:'#243244',H:'#334155',N:'#1D4ED8',O:'#B91C1C',S:'#896000',P:'#9A3412',Si:'#0F766E',F:'#15803D',Cl:'#15803D',Br:'#9A3412',I:'#7E22CE'})[atom.element] || '#334155';
           ctx.fillStyle = color;
           ctx.font = 'bold 15px system-ui';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           const hs=state.checkReport?.implicitHydrogens?.[atom.id] || 0;
-          const label=atom.element + (hs && ['N','O','S','P'].includes(atom.element) ? 'H'+(hs>1?hs:'') : '');
+          const label=atom.element + (hs && ['N','O','S','P','Si'].includes(atom.element) ? 'H'+(hs>1?hs:'') : '');
           ctx.fillText(label, atom.x, atom.y);
         }
 
@@ -1737,6 +1805,30 @@
           ctx.fillText(chargeSign, badgeX, badgeY);
         }
 
+        // Draw Radical Dot (•)
+        if (atom.radical) {
+          ctx.fillStyle = '#DC2626';
+          ctx.beginPath();
+          ctx.arc(atom.x - 11, atom.y - 11, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Draw Lone Pairs (••)
+        if (atom.lonePairs && atom.lonePairs > 0) {
+          ctx.fillStyle = '#1D4ED8';
+          for (let lp = 0; lp < Math.min(atom.lonePairs, 3); lp++) {
+            const baseAngle = -Math.PI / 2 + lp * (Math.PI / 2);
+            const cxLp = atom.x + Math.cos(baseAngle) * 15;
+            const cyLp = atom.y + Math.sin(baseAngle) * 15;
+            const perpX = -Math.sin(baseAngle) * 2.6;
+            const perpY = Math.cos(baseAngle) * 2.6;
+            ctx.beginPath();
+            ctx.arc(cxLp - perpX, cyLp - perpY, 2.0, 0, Math.PI * 2);
+            ctx.arc(cxLp + perpX, cyLp + perpY, 2.0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
         ctx.restore();
       }
 
@@ -1755,6 +1847,35 @@
         return state.atoms.find(a => Math.hypot(a.x - x, a.y - y) <= radius / state.transform.scale);
       }
 
+      function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1, dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq < 0.001) return Math.hypot(px - x1, py - y1);
+        const t = Math.max(0.15, Math.min(0.85, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function findBondNear(x, y, radius = 15) {
+        const maxDist = radius / state.transform.scale;
+        let best = null, bestDist = maxDist;
+        for (const b of state.bonds) {
+          const a1 = state.atoms.find(a => a.id === b.atom1);
+          const a2 = state.atoms.find(a => a.id === b.atom2);
+          if (!a1 || !a2) continue;
+          const d = pointToSegmentDist(x, y, a1.x, a1.y, a2.x, a2.y);
+          if (d <= bestDist) {
+            bestDist = d;
+            best = b;
+          }
+        }
+        return best;
+      }
+
+      function findArrowNear(x, y, radius = 16) {
+        const maxDist = radius / state.transform.scale;
+        return state.reactionArrows.find(arr => pointToSegmentDist(x, y, arr.x1, arr.y1, arr.x2, arr.y2) <= maxDist);
+      }
+
       // Pointer / Touch Handling
       viewport.addEventListener('mousedown', onPointerDown);
       viewport.addEventListener('mousemove', onPointerMove);
@@ -1766,14 +1887,32 @@
 
       function onPointerDown(e) {
         e.preventDefault();
+        // Two-finger pinch-zoom & pan guard
+        if (e.touches && e.touches.length >= 2) {
+          const t0 = e.touches[0], t1 = e.touches[1];
+          state.pinchState = {
+            dist: Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY)),
+            midX: (t0.clientX + t1.clientX) / 2,
+            midY: (t0.clientY + t1.clientY) / 2,
+            scale: state.transform.scale,
+            offsetX: state.transform.offsetX,
+            offsetY: state.transform.offsetY
+          };
+          state.touchStartPos = null;
+          state.dragStartAtom = null;
+          return;
+        }
+        state.pinchState = null;
+
         const pt = getCanvasPoint(e);
         state.touchStartPos = pt;
         state.currentPos = pt;
         state.dragMovedSelected = false;
+        state.pointerDownCreatedAtom = false;
 
         const atom = findAtomNear(pt.x, pt.y);
 
-        // Handle Charge Tools
+        // Handle Charge, Radical & Lone-Pair Tools
         if (state.activeTool.startsWith('charge_')) {
           if (atom) {
             saveHistory();
@@ -1781,14 +1920,21 @@
             else if (state.activeTool === 'charge_neg') atom.charge = (atom.charge || 0) - 1;
             else if (state.activeTool === 'charge_pos2') atom.charge = (atom.charge || 0) + 2;
             else if (state.activeTool === 'charge_neg2') atom.charge = (atom.charge || 0) - 2;
-            else if (state.activeTool === 'charge_zero') atom.charge = 0;
+            else if (state.activeTool === 'charge_radical') atom.radical = atom.radical ? 0 : 1;
+            else if (state.activeTool === 'charge_lonepair') atom.lonePairs = ((atom.lonePairs || 0) + 1) % 4;
+            else if (state.activeTool === 'charge_zero') {
+              atom.charge = 0;
+              atom.radical = 0;
+              atom.lonePairs = 0;
+            }
             redraw();
             notifyStructureChanged();
           }
+          state.touchStartPos = null;
           return;
         }
 
-        // Handle Eraser Tool
+        // Handle Eraser Tool (Atom -> Bond -> Reaction Arrow)
         if (state.activeTool === 'eraser') {
           if (atom) {
             saveHistory();
@@ -1797,7 +1943,24 @@
             state.selectedAtoms = state.selectedAtoms.filter(id => id !== atom.id);
             redraw();
             notifyStructureChanged();
+          } else {
+            const hitBond = findBondNear(pt.x, pt.y);
+            if (hitBond) {
+              saveHistory();
+              state.bonds = state.bonds.filter(b => b !== hitBond);
+              redraw();
+              notifyStructureChanged();
+            } else {
+              const hitArrow = findArrowNear(pt.x, pt.y);
+              if (hitArrow) {
+                saveHistory();
+                state.reactionArrows = state.reactionArrows.filter(a => a !== hitArrow);
+                redraw();
+                notifyStructureChanged();
+              }
+            }
           }
+          state.touchStartPos = null;
           return;
         }
 
@@ -1805,7 +1968,6 @@
         if (state.activeTool === 'select') {
           if (atom) {
             if (state.selectedAtoms.includes(atom.id)) {
-              // Preparing to drag selected atoms
               state.dragStartAtom = atom;
             } else {
               state.selectedAtoms = [atom.id];
@@ -1827,22 +1989,70 @@
           return;
         }
 
-        // Normal Bond / Atom Placement
+        // Normal Bond / Atom Placement & Direct Bond Hit
         if (atom) {
           state.dragStartAtom = atom;
         } else {
+          const hitBond = findBondNear(pt.x, pt.y);
+          if (hitBond) {
+            saveHistory();
+            if (state.activeTool === 'single') {
+              hitBond.order = hitBond.order === 1 ? 2 : (hitBond.order === 2 ? 3 : 1);
+            } else if (state.activeTool === 'double') {
+              hitBond.order = hitBond.order === 2 ? 1 : 2;
+            } else if (state.activeTool === 'triple') {
+              hitBond.order = hitBond.order === 3 ? 1 : 3;
+            } else if (state.activeTool === 'wedge') {
+              if (hitBond.order === 'wedge') {
+                const tmp = hitBond.atom1; hitBond.atom1 = hitBond.atom2; hitBond.atom2 = tmp;
+              } else {
+                hitBond.order = 'wedge';
+              }
+            } else if (state.activeTool === 'dash') {
+              if (hitBond.order === 'dash') {
+                const tmp = hitBond.atom1; hitBond.atom1 = hitBond.atom2; hitBond.atom2 = tmp;
+              } else {
+                hitBond.order = 'dash';
+              }
+            }
+            state.touchStartPos = null;
+            state.dragStartAtom = null;
+            redraw();
+            notifyStructureChanged();
+            return;
+          }
           // Tap on empty space: place selected element
           saveHistory();
           const newAtom = addAtom(state.selectedAtom, pt.x, pt.y);
           state.dragStartAtom = newAtom;
+          state.pointerDownCreatedAtom = true;
           redraw();
           notifyStructureChanged();
         }
       }
 
       function onPointerMove(e) {
+        if (state.pinchState && e.touches && e.touches.length >= 2) {
+          e.preventDefault();
+          const t0 = e.touches[0], t1 = e.touches[1];
+          const dist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+          const midX = (t0.clientX + t1.clientX) / 2;
+          const midY = (t0.clientY + t1.clientY) / 2;
+          const newScale = Math.max(0.35, Math.min(2.8, state.pinchState.scale * (dist / state.pinchState.dist)));
+          const ratio = newScale / state.pinchState.scale;
+          const rect = canvas.getBoundingClientRect();
+          const localMidX = state.pinchState.midX - rect.left;
+          const localMidY = state.pinchState.midY - rect.top;
+          state.transform.scale = newScale;
+          state.transform.offsetX = localMidX - (localMidX - state.pinchState.offsetX) * ratio + (midX - state.pinchState.midX);
+          state.transform.offsetY = localMidY - (localMidY - state.pinchState.offsetY) * ratio + (midY - state.pinchState.midY);
+          redraw();
+          return;
+        }
+
         if (!state.touchStartPos) return;
         e.preventDefault();
+        const prevPos = state.currentPos || state.touchStartPos;
         const pt = getCanvasPoint(e);
         state.currentPos = pt;
 
@@ -1865,15 +2075,20 @@
 
         // Moving Selected Atoms
         if (state.activeTool === 'select' && state.dragStartAtom && state.selectedAtoms.length > 0) {
-          const dx = pt.x - state.touchStartPos.x;
-          const dy = pt.y - state.touchStartPos.y;
-          if (Math.hypot(dx, dy) > 4) {
-            state.dragMovedSelected = true;
+          const totalDx = pt.x - state.touchStartPos.x;
+          const totalDy = pt.y - state.touchStartPos.y;
+          if (state.dragMovedSelected || Math.hypot(totalDx, totalDy) > 3) {
+            if (!state.dragMovedSelected) {
+              saveHistory();
+              state.dragMovedSelected = true;
+            }
+            const stepDx = pt.x - prevPos.x;
+            const stepDy = pt.y - prevPos.y;
             state.selectedAtoms.forEach(id => {
               const a = state.atoms.find(at => at.id === id);
               if (a) {
-                a.x += (pt.x - state.currentPos.x);
-                a.y += (pt.y - state.currentPos.y);
+                a.x += stepDx;
+                a.y += stepDy;
               }
             });
             redraw();
@@ -1885,16 +2100,23 @@
       }
 
       function onPointerUp(e) {
+        if (state.pinchState) {
+          if (!e.touches || e.touches.length < 2) state.pinchState = null;
+          return;
+        }
         if (!state.touchStartPos) return;
         const pt = state.currentPos || state.touchStartPos;
 
-        // Finalize Marquee Selection
+        // Finalize Marquee or Atom Drag Selection
         if (state.activeTool === 'select') {
+          const moved = state.dragMovedSelected;
           state.selectionStartPos = null;
           state.selectionBox = null;
           state.touchStartPos = null;
           state.dragStartAtom = null;
+          state.dragMovedSelected = false;
           redraw();
+          if (moved) notifyStructureChanged();
           return;
         }
 
@@ -1918,7 +2140,7 @@
           return;
         }
 
-        // Finalize Bond Creation
+        // Finalize Bond Creation or Tap-to-Mutate Existing Atom Element
         if (state.dragStartAtom) {
           const dist = Math.hypot(pt.x - state.dragStartAtom.x, pt.y - state.dragStartAtom.y);
           if (dist > 18) {
@@ -1937,12 +2159,21 @@
               addBond(state.dragStartAtom.id, targetAtom.id, bondOrder);
             }
             notifyStructureChanged();
+          } else if (!state.pointerDownCreatedAtom && state.dragStartAtom.element !== state.selectedAtom) {
+            // Direct chemist tap on an existing vertex substitutes its element
+            saveHistory();
+            state.dragStartAtom.element = state.selectedAtom;
+            if (!['B','C','N','O','P','S'].includes(state.selectedAtom)) {
+              state.dragStartAtom.aromatic = false;
+            }
+            notifyStructureChanged();
           }
         }
 
         state.dragStartAtom = null;
         state.touchStartPos = null;
         state.currentPos = null;
+        state.pointerDownCreatedAtom = false;
         redraw();
       }
 
@@ -2044,8 +2275,8 @@
                 if (!ringClosures.has(edgeKey)) {
                   const rNum = nextRingNum++;
                   ringClosures.set(edgeKey, rNum);
-                  atomClosures.get(u).push({ ringNum: rNum, order: edge.order });
-                  atomClosures.get(v).push({ ringNum: rNum, order: edge.order });
+                  atomClosures.get(u).push({ ringNum: rNum, order: edge.order, other: v });
+                  atomClosures.get(v).push({ ringNum: rNum, order: edge.order, other: u });
                 }
               } else {
                 treeEdges.get(u).push({ child: v, order: edge.order });
@@ -2089,9 +2320,10 @@
             // Ring closures
             const closures = atomClosures.get(u) || [];
             for (const rc of closures) {
+              const otherAtom = fragAtomMap.get(rc.other);
               if (rc.order === 2) s += '=';
               else if (rc.order === 3) s += '#';
-              else if (rc.order === 1.5) s += ':';
+              else if (rc.order === 1.5 && !(atom.aromatic && otherAtom && otherAtom.aromatic)) s += ':';
               s += rc.ringNum < 10 ? rc.ringNum : '%' + rc.ringNum;
             }
 
@@ -2099,10 +2331,11 @@
             const children = treeEdges.get(u) || [];
             for (let i = 0; i < children.length; i++) {
               const { child, order } = children[i];
+              const childAtom = fragAtomMap.get(child);
               let bondSym = '';
               if (order === 2) bondSym = '=';
               else if (order === 3) bondSym = '#';
-              else if (order === 1.5) bondSym = ':';
+              else if (order === 1.5 && !(atom.aromatic && childAtom && childAtom.aromatic)) bondSym = ':';
 
               const childStr = bondSym + buildSubtree(child);
               if (i < children.length - 1) {

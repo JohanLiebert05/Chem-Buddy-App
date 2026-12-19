@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../data/services/curious_catalog.dart';
+import '../widgets/curious_motion_playground.dart';
 import 'curious_topic_screen.dart';
+import 'exam_intelligence_screen.dart';
+import 'intuition_lab_screen.dart';
+import 'newsletter_screen.dart';
+import 'inorganic_study_screen.dart';
+import '../../data/models/inorganic_study.dart';
+import '../../data/services/inorganic_progress_repository.dart';
 
 import '../../core/widgets/glow_card.dart';
 import '../widgets/organic_study_background.dart';
@@ -13,9 +20,15 @@ import 'organic_lesson_screen.dart';
 
 /// Home and Library share these entry points; each opens its own destination.
 class OrganicStudyEntrypoints extends StatefulWidget {
-  const OrganicStudyEntrypoints({super.key, this.onlyCurious, this.repository});
+  const OrganicStudyEntrypoints({
+    super.key,
+    this.onlyCurious,
+    this.repository,
+    this.inorganicRepository,
+  });
   final bool? onlyCurious;
   final OrganicProgressRepository? repository;
+  final InorganicProgressRepository? inorganicRepository;
   @override
   State<OrganicStudyEntrypoints> createState() =>
       _OrganicStudyEntrypointsState();
@@ -24,21 +37,53 @@ class OrganicStudyEntrypoints extends StatefulWidget {
 class _OrganicStudyEntrypointsState extends State<OrganicStudyEntrypoints> {
   late final OrganicProgressRepository _repo =
       widget.repository ?? OrganicProgressRepository.hive();
+  late final InorganicProgressRepository _inorgRepo = _resolveInorgRepo();
   late OrganicProgress _progress = _repo.load();
+  late InorganicProgress _inorgProgress = _inorgRepo.load();
+
+  InorganicProgressRepository _resolveInorgRepo() {
+    if (widget.inorganicRepository != null) return widget.inorganicRepository!;
+    try {
+      return InorganicProgressRepository.hive();
+    } catch (_) {
+      return InorganicProgressRepository(
+        read: () => null,
+        write: (_) async {},
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     OrganicProgressRepository.completions.addListener(_reload);
+    InorganicProgressRepository.completions.addListener(_reload);
   }
 
   void _reload() {
-    if (mounted) setState(() => _progress = _repo.load());
+    if (mounted) {
+      setState(() {
+        _progress = _repo.load();
+        _inorgProgress = _inorgRepo.load();
+      });
+    }
   }
 
   @override
   void dispose() {
     OrganicProgressRepository.completions.removeListener(_reload);
+    InorganicProgressRepository.completions.removeListener(_reload);
     super.dispose();
+  }
+
+  Future<void> _openInorganic() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => InorganicStudyScreen(repository: _inorgRepo),
+      ),
+    );
+    if (mounted) setState(() => _inorgProgress = _inorgRepo.load());
   }
 
   Future<void> _open(bool curious) async {
@@ -53,90 +98,536 @@ class _OrganicStudyEntrypointsState extends State<OrganicStudyEntrypoints> {
     if (mounted) setState(() => _progress = _repo.load());
   }
 
+  Future<void> _openIntuitionLab() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => const IntuitionLabScreen()),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      if (widget.onlyCurious != true)
-        GlowCard(
-          borderRadius: 28,
-          onTap: () => _open(false),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.local_fire_department_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'STUDY MODE',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final streak = _progress.streak(DateTime.now());
+    final fraction = (_progress.completed / 60).clamp(0.0, 1.0);
+    return Column(
+      children: [
+        if (widget.onlyCurious != true)
+          GlowCard(
+            borderRadius: 24,
+            backgroundColor: colors.surfaceContainerLow,
+            onTap: () => _open(false),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.secondaryContainer,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.local_fire_department_rounded,
+                              size: 14,
+                              color: colors.onSecondaryContainer,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'Study Mode',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.onSecondaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const Icon(Icons.arrow_forward_rounded),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Basics of Organic Chemistry',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Short lessons, worked examples and a place to start again.',
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '${_progress.completed}/60 levels · ${_progress.streak(DateTime.now())} day streak',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '5–20 min · offline',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      if (widget.onlyCurious == null) const SizedBox(height: 12),
-      if (widget.onlyCurious != false)
-        GlowCard(
-          borderRadius: 24,
-          onTap: () => _open(true),
-          child: Row(
-            children: [
-              Icon(
-                Icons.lightbulb_outline_rounded,
-                color: Theme.of(context).colorScheme.tertiary,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Curious',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'One intriguing question. Explore the chemistry behind it.',
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '5–20 min · offline',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const Icon(Icons.chevron_right_rounded),
-            ],
+                const SizedBox(height: 14),
+                Text(
+                  'Basics of Organic Chemistry',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Short lessons, worked examples and a calm place to practise.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: fraction == 0 ? 0.03 : fraction,
+                    minHeight: 5,
+                    backgroundColor: colors.surfaceContainerHighest,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${_progress.completed} of 60 levels · $streak day streak',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-    ],
-  );
+        if (widget.onlyCurious != true) ...[
+          const SizedBox(height: 10),
+          GlowCard(
+            key: const ValueKey('home-inorganic-study-card'),
+            borderRadius: 24,
+            backgroundColor: colors.surfaceContainerLow,
+            onTap: _openInorganic,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.hexagon_outlined,
+                              size: 14,
+                              color: colors.onPrimaryContainer,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'MSc Track · ${_inorgProgress.masteryTier}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Smart tools · offline',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Basics of Inorganic Chemistry',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'From quantum numbers & VSEPR to CFT, Wade’s rules, EPR & Mössbauer.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: _inorgProgress.completed == 0
+                        ? 0.03
+                        : (_inorgProgress.completed / 60).clamp(0.0, 1.0),
+                    minHeight: 5,
+                    backgroundColor: colors.surfaceContainerHighest,
+                    color: colors.tertiary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${_inorgProgress.completed} of 60 levels · ${_inorgProgress.streak(DateTime.now())} day streak',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (widget.onlyCurious == null) const SizedBox(height: 10),
+        if (widget.onlyCurious != false)
+          GlowCard(
+            borderRadius: 22,
+            onTap: () => _open(true),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colors.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(
+                    Icons.lightbulb_outline_rounded,
+                    size: 20,
+                    color: colors.onTertiaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Curious',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '60 visual questions · scrub smooth orbital & conformational motion.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: colors.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        if (widget.onlyCurious == null) ...[
+          const SizedBox(height: 10),
+          GlowCard(
+            key: const ValueKey('home-intuition-lab-card'),
+            borderRadius: 22,
+            onTap: _openIntuitionLab,
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(
+                    Icons.bolt_rounded,
+                    size: 20,
+                    color: colors.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Intuition Lab',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.secondaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'What Happens Next?',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: colors.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Predict the reaction or bench outcome, then run the interactive micro-simulation.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: colors.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          GlowCard(
+            key: const ValueKey('home-newsletter-card'),
+            borderRadius: 22,
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(builder: (_) => const NewsletterScreen()),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colors.secondaryContainer,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(
+                    Icons.newspaper_rounded,
+                    size: 20,
+                    color: colors.onSecondaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Newsletter',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.tertiaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'World · CURIOUS · India',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: colors.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Chemistry discoveries from trusted sources & deep-read science stories.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: colors.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          GlowCard(
+            key: const ValueKey('home-exam-intelligence-card'),
+            borderRadius: 22,
+            onTap: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(builder: (_) => const ExamIntelligenceScreen()),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(
+                    Icons.auto_graph_rounded,
+                    size: 20,
+                    color: colors.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Exam Intelligence',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.secondaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'PYQ Predictor · PDF Papers',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: colors.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Upload past papers, uncover recurring topics & generate downloadable exam PDFs.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: colors.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class StudyModeScreen extends StatefulWidget {
@@ -527,7 +1018,23 @@ class _CuriousScreenState extends State<CuriousScreen> {
     return OrganicStudyBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: const Text('Curious')),
+        appBar: AppBar(
+          title: const Text('Curious'),
+          actions: [
+            IconButton(
+              tooltip: 'Open Intuition Lab',
+              icon: const Icon(Icons.bolt_rounded),
+              onPressed: () {
+                Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const IntuitionLabScreen(),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
         body: ListView.builder(
           padding: const EdgeInsets.all(20),
           itemCount: topics.length + 1,
@@ -542,9 +1049,9 @@ class _CuriousScreenState extends State<CuriousScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    '60 questions. Start with an idea, see its structure, then follow your curiosity.',
+                    '60 interactive motion questions. Scrub orbitals, chair flips and electron flow.',
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   Text(
                     'Choose a theme',
                     style: Theme.of(context).textTheme.titleMedium,
@@ -583,8 +1090,8 @@ class _CuriousScreenState extends State<CuriousScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text('${topics.length} questions · offline collection'),
-                  const SizedBox(height: 6),
+                  Text('${topics.length} questions · offline motion collection'),
+                  const SizedBox(height: 4),
                   const Text(
                     'Surprise me works offline. New discovery adds an online explanation and uses your AI allowance.',
                   ),
@@ -609,6 +1116,8 @@ class _CuriousScreenState extends State<CuriousScreen> {
               );
             }
             final topic = topics[index - 1];
+            final colors = Theme.of(context).colorScheme;
+            final motionBadge = CuriousMotionPlayground.badgeFor(topic.diagram);
             return Padding(
               padding: const EdgeInsets.only(top: 16),
               child: GlowCard(
@@ -617,15 +1126,51 @@ class _CuriousScreenState extends State<CuriousScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Icon(
-                          Icons.lightbulb_outline,
-                          color: Theme.of(context).colorScheme.tertiary,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.motion_photos_on_rounded,
+                              size: 18,
+                              color: colors.tertiary,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                topic.theme,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(topic.theme)),
-                        const Icon(Icons.arrow_outward_rounded, size: 18),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.secondaryContainer.withValues(
+                              alpha: 0.72,
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            motionBadge,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: colors.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -634,8 +1179,24 @@ class _CuriousScreenState extends State<CuriousScreen> {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      'With ${topic.molecule.commonName.toLowerCase()} · diagram & structure',
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'With ${topic.molecule.commonName.toLowerCase()} · interactive motion & structure',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.play_circle_outline_rounded,
+                          size: 20,
+                          color: colors.primary,
+                        ),
+                      ],
                     ),
                   ],
                 ),

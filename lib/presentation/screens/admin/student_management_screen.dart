@@ -35,7 +35,46 @@ class StudentManagementScreen extends ConsumerWidget {
                     ),
                     title: Text(student['full_name'] ?? 'Unknown', style:  TextStyle(color: Theme.of(context).colorScheme.onSurface)),
                     subtitle: Text(student['register_number'] ?? '', style:  TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    trailing:  Icon(Icons.more_vert, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    trailing: PopupMenuButton<String>(
+                      tooltip: 'Student options',
+                      icon: Icon(
+                        Icons.more_vert,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      onSelected: (role) async {
+                        final id = student['id']?.toString();
+                        if (id == null || id.isEmpty) return;
+                        try {
+                          await ref
+                              .read(adminRepositoryProvider)
+                              .updateStudentRole(id, role);
+                          ref.invalidate(studentsProvider);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Updated role to $role.'),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Failed to update role: $e')),
+                            );
+                          }
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'admin',
+                          child: Text('Promote to Admin'),
+                        ),
+                        PopupMenuItem(
+                          value: 'student',
+                          child: Text('Keep as Student'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );

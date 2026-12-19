@@ -108,6 +108,8 @@ class SpectrumSvgRenderer {
     String observedColor = '#087F8C',
     String expectedColor = '#BB5A1D',
     String gridColor = '#DFE6ED',
+    double? highlightedPosition,
+    String highlightColor = '#F59E0B',
   }) {
     if (!frequencyMhz.isFinite || frequencyMhz <= 0) {
       throw ArgumentError.value(frequencyMhz, 'frequencyMhz');
@@ -273,6 +275,21 @@ class SpectrumSvgRenderer {
         lastLabel = px;
         b.writeln(
           '<text x="$px" y="${id == 'observed' ? 46 : 64}" fill="$color" text-anchor="middle" font-size="${compact ? 18 : 10}">${signal.position.toStringAsFixed(technique == SpectrumTechnique.proton ? 2 : 1)}</text>',
+        );
+      }
+    }
+
+    if (highlightedPosition != null && highlightedPosition.isFinite) {
+      final hx = x(highlightedPosition);
+      if (hx >= left - 4 && hx <= right + 4) {
+        b.writeln(
+          '<rect x="${(hx - 8).toStringAsFixed(2)}" y="$top" width="16" height="${bottom - top}" rx="4" fill="$highlightColor" fill-opacity="0.20"/>',
+        );
+        b.writeln(
+          '<line x1="${hx.toStringAsFixed(2)}" y1="$top" x2="${hx.toStringAsFixed(2)}" y2="$bottom" stroke="$highlightColor" stroke-width="2" stroke-dasharray="4 3"/>',
+        );
+        b.writeln(
+          '<circle cx="${hx.toStringAsFixed(2)}" cy="${top - 6}" r="4.5" fill="$highlightColor"/>',
         );
       }
     }

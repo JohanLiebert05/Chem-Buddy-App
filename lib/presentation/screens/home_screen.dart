@@ -84,48 +84,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return 'Night study';
   }
 
-  static String _chemistryThought(int dayOfMonth) {
-    const thoughts = [
-      '"The only failed experiment is the one you didn\'t try."',
-      '"Chemistry is the science of matter — and you matter."',
-      '"In chemistry, nothing is lost, nothing is created, everything is transformed." — Lavoisier',
-      '"The meeting of two personalities is like the contact of two chemical substances." — Jung',
-      '"Life is a chemical reaction — it only requires the right catalyst."',
-      '"Science knows no country, because knowledge belongs to humanity." — Pasteur',
-      '"Every great advance in science has issued from a new audacity of imagination." — Dewey',
-      '"The important thing in science is not so much to obtain new facts as to discover new ways of thinking." — Bragg',
-      '"Research is to see what everybody else has seen, and think what nobody has thought." — Szent-Györgyi',
-      '"Nothing in life is to be feared, it is only to be understood." — Curie',
-      '"Chemistry begins in the stars." — Primo Levi',
-      '"The atoms of our bodies are traceable to stars that exploded." — Tyson',
-      '"Discovery is seeing what everybody else has seen and thinking what nobody else has thought."',
-      '"Science is a way of thinking much more than it is a body of knowledge." — Sagan',
-      '"The best scientist is open to experience and begins with romance." — Ray Bradbury',
-      '"Not every reaction needs a catalyst — sometimes patience is the reagent."',
-      '"Your knowledge is a solution; keep dissolving new solutes into it."',
-      '"Be like water: adapt, dissolve barriers, and find your equilibrium."',
-      '"The periodic table is poetry arranged in columns."',
-      '"A chemist who doesn\'t know mathematics is not a chemist at all." — Lomonosov',
-      '"Think like a proton — always positive."',
-      '"If you\'re not part of the solution, you\'re part of the precipitate."',
-      '"Never trust an atom — they make up everything."',
-      '"Chemistry: where alcohol IS a solution."',
-      '"Organic chemistry is the chemistry of carbon compounds. Biochemistry is the study of carbon compounds that crawl." — Mike Adams',
-      '"The nitrogen in our DNA, the calcium in our teeth, the iron in our blood... were made in the interiors of collapsing stars." — Sagan',
-      '"Knowledge is like a chemical reaction: it needs activation energy, but once started, it\'s self-sustaining."',
-      '"Your education is your compound interest — it grows exponentially."',
-      '"Like Le Chatelier\'s principle: when stressed, shift to restore equilibrium."',
-      '"Every expert was once a beginner. Every reaction starts with a single bond."',
-      '"Today\'s effort is tomorrow\'s advantage. Keep compounding."',
-    ];
-    return thoughts[dayOfMonth % thoughts.length];
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
-    final repo = ref.watch(chemRepositoryProvider);
-    final overall = repo.overallStats();
+    final colors = Theme.of(context).colorScheme;
+    final overall = ref.watch(overallAttendanceStatsProvider);
+    final streak = ref.watch(studyStreakProvider);
+    final analytics = ref.watch(studyAnalyticsSummaryProvider);
+    final incompletePair = ref.watch(incompleteFlashcardSessionProvider);
+    final incompleteSession = incompletePair?.$1;
+    final incompleteSet = incompletePair?.$2;
 
     final rawFullName = state.profile.fullName.trim();
     final rawReg = state.profile.registerNumber.trim();
@@ -144,25 +112,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? resolvedName.split(' ').first
         : 'Prajwal';
 
-    final localStore = ref.watch(localStoreProvider);
-    final allSessions = localStore
-        .all(localStore.studySessions)
-        .map((j) => StudySession.fromJson(j))
-        .toList();
-    final incompleteSession = allSessions
-        .where((s) => !s.completed)
-        .firstOrNull;
-    SmartFlashcardSet? incompleteSet;
-    if (incompleteSession != null) {
-      final allSets = localStore
-          .all(localStore.smartSets)
-          .map((j) => SmartFlashcardSet.fromJson(j))
-          .toList();
-      incompleteSet = allSets
-          .where((s) => s.id == incompleteSession.flashcardSetId)
-          .firstOrNull;
-    }
-
     final recentPdf = state.pdfs.isNotEmpty
         ? (state.pdfs.where((p) => p.favorite).firstOrNull ?? state.pdfs.first)
         : null;
@@ -173,60 +122,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .toList();
     final dailyChem = DailyChemistryService.instance.getTodayContent();
 
-    final analyticsService = ref.watch(studyAnalyticsServiceProvider);
-    final analytics = analyticsService.computeSummary(
-      streakDays: repo.streak(),
-    );
-
-    final hour = DateTime.now().hour;
-    final weekday = DateTime.now().weekday;
+    final now = DateTime.now();
+    final hour = now.hour;
+    final weekday = now.weekday;
     final overallPct = overall.percent;
     final timeGreeting = _timeGreeting(hour, weekday);
 
     return AnimatedDashboardList(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 96),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
       children: [
-        // 1. Header with greeting, student name, institution, and search
+        // 1. Editorial Header
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: ChemBuddyLogo(size: 40),
-            ),
-            const SizedBox(width: 12),
+            const ChemBuddyLogo(size: 42),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    timeGreeting,
+                    '$timeGreeting · ${state.profile.university.isEmpty ? "MSc Chemistry" : state.profile.university} Sem ${state.profile.semester}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontSize: 12.5,
+                      color: colors.onSurfaceVariant,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      letterSpacing: 0.2,
+                      letterSpacing: 0.1,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     name.isEmpty ? 'Prajwal' : name,
                     style: TextStyle(
-                      fontSize: 22,
+                      fontSize: 26,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${state.profile.university.isEmpty ? "MSc Chemistry" : state.profile.university} · Sem ${state.profile.semester}',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      height: 1.3,
+                      letterSpacing: -0.65,
+                      color: colors.onSurface,
                     ),
                   ),
                 ],
@@ -237,10 +171,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 tooltip: 'Search',
                 iconSize: 20,
                 style: IconButton.styleFrom(
-                  backgroundColor: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerHigh,
-                  foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  backgroundColor: colors.surfaceContainer,
+                  foregroundColor: colors.onSurface,
+                  minimumSize: const Size(42, 42),
                 ),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const SearchScreen()),
@@ -251,53 +184,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
 
-        // Attendance Alert Banner (prominently displayed when below 75%)
+        // Attendance Alert Banner (displayed when below 75%)
         if (overall.present + overall.absent > 0 && overallPct < 75.0) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: AppColors.adaptive(
                 context,
                 AppColors.statusDanger,
-              ).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: AppColors.adaptive(
-                  context,
-                  AppColors.statusDanger,
-                ).withValues(alpha: 0.3),
-              ),
+              ).withValues(alpha: 0.11),
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Row(
               children: [
                 Icon(
-                  Icons.warning_amber_rounded,
+                  Icons.error_outline_rounded,
                   color: AppColors.adaptive(context, AppColors.statusDanger),
                   size: 20,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Attendance Warning: ${overallPct.toStringAsFixed(1)}% (Below 75%)',
+                        'Attendance at ${overallPct.toStringAsFixed(1)}% · Below 75%',
                         style: TextStyle(
                           color: AppColors.adaptive(
                             context,
                             AppColors.statusDanger,
                           ),
                           fontWeight: FontWeight.w700,
-                          fontSize: 12.5,
+                          fontSize: 13,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Every class counts — attend upcoming classes to restore eligibility.',
+                        'Attend upcoming classes to restore exam eligibility.',
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 11,
+                          color: colors.onSurfaceVariant,
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -308,54 +235,97 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
 
-        // Daily Chemistry Thought
-        Container(
-          margin: const EdgeInsets.only(top: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.format_quote_rounded,
-                size: 16,
-                color: Theme.of(context).colorScheme.primary,
+        const SizedBox(height: 18),
+
+        // 2. Quick Actions Capsule Row (Zero shrinkWrap GridView overhead)
+        Row(
+          children: [
+            Expanded(
+              child: _QuickTile(
+                icon: Icons.chat_bubble_outline_rounded,
+                label: 'Ask AI',
+                onTap: () => ref.read(shellTabProvider.notifier).state = 2,
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _chemistryThought(DateTime.now().day),
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 11.5,
-                    fontStyle: FontStyle.italic,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickTile(
+                icon: Icons.quiz_outlined,
+                label: 'Quiz',
+                onTap: () {
+                  if (recentPdf != null) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => PdfStudyHubScreen(doc: recentPdf),
+                      ),
+                    );
+                  } else {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const PdfLibraryScreen(),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickTile(
+                icon: Icons.style_outlined,
+                label: 'Cards',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SmartFlashcardsPage(),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickTile(
+                icon: Icons.upload_file_rounded,
+                label: 'Upload',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PdfLibraryScreen(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QuickTile(
+                icon: Icons.science_outlined,
+                label: 'Atlas',
+                onTap: () {
+                  AppHaptics.selection();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ReactionMechanismsScreen(),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
 
+        const SizedBox(height: 18),
+
+        // 3. Organic Study Mode & Curious Entrypoints
         const OrganicStudyEntrypoints(),
-        const SizedBox(height:20),
 
-        // Study Priorities
-        StudyPrioritiesCard(
-          hasStudyData: analytics.totalQuestionsAnswered > 0,
-          weakTopics: analytics.weakTopics,
-          moderateTopics: analytics.moderateTopics,
-        ),
+        const SizedBox(height: 12),
 
-        // 2. CONTINUE STUDYING (Recently Studied Topic / PDF)
-        const SectionTitle('Continue Studying', icon: Icons.menu_book_rounded),
+        // 4. Continue Studying
         GlowCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -364,14 +334,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary
-                          .withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
+                      color: colors.secondaryContainer,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
                       Icons.auto_stories_rounded,
-                      color: Theme.of(context).colorScheme.primary,
-                      size: 22,
+                      color: colors.onSecondaryContainer,
+                      size: 21,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -387,20 +356,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            color: Theme.of(context).colorScheme.onSurface,
+                            fontSize: 15.5,
+                            letterSpacing: -0.25,
+                            color: colors.onSurface,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           recentPdf != null
-                              ? 'Ready for quizzes, flashcards & notes review'
-                              : 'Upload chemistry notes to begin interactive study',
+                              ? 'Quizzes, flashcards & grounded notes ready'
+                              : 'Upload lecture PDFs to build quizzes & decks',
                           style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                            fontSize: 12,
+                            color: colors.onSurfaceVariant,
+                            fontSize: 12.5,
                           ),
                         ),
                       ],
@@ -412,18 +380,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               SizedBox(
                 width: double.infinity,
                 child: SpringPress(
-                  child: FilledButton.icon(
+                  child: FilledButton.tonalIcon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .primaryContainer,
-                      foregroundColor: Theme.of(context)
-                          .colorScheme
-                          .onPrimaryContainer,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                     ),
                     onPressed: () {
                       if (recentPdf != null) {
@@ -445,7 +407,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     icon: const Icon(Icons.play_arrow_rounded, size: 20),
                     label: Text(
                       recentPdf != null
-                          ? 'Continue Studying ${recentPdf.displayName}'
+                          ? 'Continue ${recentPdf.displayName}'
                           : 'Open Study Hub',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -461,57 +423,66 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
 
-        // 3. TODAY'S STUDY METRICS
-        const SectionTitle('Today\'s Overview', icon: Icons.insights_rounded),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.85,
+        // 5. Today's Overview Bento Grid (Single-pass Row/Column, no shrinkWrap GridView)
+        const SectionTitle('Today\'s Overview'),
+        Column(
           children: [
-            _buildStatCard(
-              label: 'Questions Answered',
-              value: '${analytics.totalQuestionsAnswered}',
-              icon: Icons.quiz_outlined,
-              color: Theme.of(context).colorScheme.primary,
+            Row(
+              children: [
+                Expanded(
+                  child: _buildStatCard(
+                    label: 'Questions',
+                    value: '${analytics.totalQuestionsAnswered}',
+                    icon: Icons.quiz_outlined,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _buildStatCard(
+                    label: 'Cards Due',
+                    value: '${analytics.flashcardsDueToday}',
+                    icon: Icons.style_outlined,
+                    color: analytics.flashcardsDueToday > 0
+                        ? AppColors.adaptive(context, AppColors.statusWarning)
+                        : AppColors.adaptive(context, AppColors.statusSuccess),
+                  ),
+                ),
+              ],
             ),
-            _buildStatCard(
-              label: 'Flashcards Due',
-              value: '${analytics.flashcardsDueToday}',
-              icon: Icons.psychology_outlined,
-              color: analytics.flashcardsDueToday > 0
-                  ? AppColors.adaptive(context, AppColors.statusWarning)
-                  : AppColors.adaptive(context, AppColors.statusSuccess),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildAccuracyCard(
+                    analytics.overallQuizAccuracy,
+                    analytics.totalQuestionsAnswered,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _buildStreakCard(analytics.studyStreakDays),
+                ),
+              ],
             ),
-            _buildAccuracyCard(
-              analytics.overallQuizAccuracy,
-              analytics.totalQuestionsAnswered,
-            ),
-            _buildStreakCard(analytics.studyStreakDays),
           ],
         ),
 
-        // 4. DUE TODAY FLASHCARDS BANNER
+        // Due Today Flashcards Callout
         if (analytics.flashcardsDueToday > 0) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           GlowCard(
-            borderColor: AppColors.adaptive(
-              context,
-              AppColors.statusWarning,
-            ).withValues(alpha: 0.4),
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     color: AppColors.adaptive(
                       context,
                       AppColors.statusWarning,
-                    ).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
+                    ).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     Icons.alarm_on_rounded,
@@ -529,15 +500,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
-                          color: Theme.of(context).colorScheme.onSurface,
+                          color: colors.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 1),
+                      const SizedBox(height: 2),
                       Text(
-                        'Reinforce active recall with spaced repetition',
+                        'Spaced repetition review ready',
                         style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 11.5,
+                          color: colors.onSurfaceVariant,
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -546,20 +517,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 SpringPress(
                   child: FilledButton.tonal(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.adaptive(
-                        context,
-                        AppColors.statusWarning,
-                      ).withValues(alpha: 0.18),
-                      foregroundColor: AppColors.adaptive(
-                        context,
-                        AppColors.statusWarning,
-                      ),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
+                        horizontal: 16,
+                        vertical: 10,
                       ),
+                      minimumSize: Size.zero,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                     onPressed: () {
@@ -577,7 +541,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       'Review',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                        fontSize: 12.5,
                       ),
                     ),
                   ),
@@ -587,161 +551,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
 
-        // 5. QUICK ACTIONS
-        const SectionTitle('Quick Actions', icon: Icons.bolt_rounded),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 5,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 6,
-          childAspectRatio: 0.85,
-          children: [
-            _QuickTile(
-              icon: Icons.auto_awesome_rounded,
-              label: 'Ask AI',
-              onTap: () => ref.read(shellTabProvider.notifier).state = 2,
-            ),
-            _QuickTile(
-              icon: Icons.quiz_outlined,
-              label: 'Quiz',
-              onTap: () {
-                if (recentPdf != null) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => PdfStudyHubScreen(doc: recentPdf),
-                    ),
-                  );
-                } else {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const PdfLibraryScreen(),
-                    ),
-                  );
-                }
-              },
-            ),
-            _QuickTile(
-              icon: Icons.style_outlined,
-              label: 'Cards',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => const SmartFlashcardsPage(),
-                ),
-              ),
-            ),
-            _QuickTile(
-              icon: Icons.upload_file_rounded,
-              label: 'Upload',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => const PdfLibraryScreen(),
-                ),
-              ),
-            ),
-            _QuickTile(
-              icon: Icons.science_outlined,
-              label: 'Mechanism',
-              onTap: () {
-                AppHaptics.selection();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ReactionMechanismsScreen(),
-                  ),
-                );
-              },
-            ),
-          ],
+        const SizedBox(height: 12),
+        StudyPrioritiesCard(
+          hasStudyData: analytics.totalQuestionsAnswered > 0,
+          weakTopics: analytics.weakTopics,
+          moderateTopics: analytics.moderateTopics,
         ),
 
-        // 6. MSc Specialization & Advanced Tools
-        const SectionTitle('Chemistry Tools', icon: Icons.science_rounded),
-        Column(
-          children: [
-            _buildMscToolCard(
-              title: 'Chemistry Toolkit',
-              subtitle: '16 postgraduate calculators and solutions formulation',
-              icon: Icons.calculate_rounded,
-              color: Theme.of(context).colorScheme.primary,
-              onTap: () {
-                AppHaptics.selection();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ChemistryToolkitScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            _buildMscToolCard(
-              title: 'Spectroscopy Hub',
-              subtitle: '¹H/¹³C NMR, FT-IR and mass spectrometry database',
-              icon: Icons.graphic_eq_rounded,
-              color: AppColors.adaptive(context, AppColors.accentCyan),
-              onTap: () {
-                AppHaptics.selection();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SpectroscopyHubScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            _buildMscToolCard(
-              title: 'Pericyclic Rules & FMO',
-              subtitle: 'Woodward-Hoffmann, electrocyclic and cycloadditions',
-              icon: Icons.all_inclusive_rounded,
-              color: Theme.of(context).colorScheme.primary,
-              onTap: () {
-                AppHaptics.selection();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const PericyclicHubScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            _buildMscToolCard(
-              title: 'Exam Mode & Model Answers',
-              subtitle: 'Blueprint rubrics, 2M/5M/10M marking criteria',
-              icon: Icons.school_rounded,
-              color: AppColors.adaptive(context, AppColors.accentGold),
-              onTap: () {
-                AppHaptics.selection();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ExamModeScreen(),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-
-        // 7. Daily Psychology Insight
-        const SectionTitle('Daily Study Tip', icon: Icons.psychology_rounded),
-        const _DailyPsychologyFactCard(),
-
-        // 8. Schedule & Next Class
-        const SectionTitle(
-          'Schedule & Classes',
-          icon: Icons.calendar_today_rounded,
-        ),
+        // 6. Schedule & Attendance
+        const SectionTitle('Schedule & Attendance'),
         _NextClassCard(state: state),
         const SizedBox(height: 10),
-
-        // 9. Attendance status
         GlowCard(
           onTap: () => ref.read(shellTabProvider.notifier).state = 1,
           child: Row(
@@ -756,20 +576,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 3,
+                            horizontal: 10,
+                            vertical: 4,
                           ),
                           decoration: BoxDecoration(
                             color: AttendanceMath.isSafe(overall.percent)
                                 ? AppColors.adaptive(
                                     context,
                                     AppColors.statusSuccess,
-                                  ).withValues(alpha: 0.14)
+                                  ).withValues(alpha: 0.13)
                                 : AppColors.adaptive(
                                     context,
                                     AppColors.statusDanger,
-                                  ).withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(8),
+                                  ).withValues(alpha: 0.13),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             AttendanceMath.isSafe(overall.percent)
@@ -793,16 +613,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         const Spacer(),
                         Icon(
                           Icons.chevron_right_rounded,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          color: colors.onSurfaceVariant,
                           size: 20,
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Can skip ${overall.canSkip} more class${overall.canSkip == 1 ? "" : "es"} · Streak ${repo.streak()} days',
+                      'Can skip ${overall.canSkip} more class${overall.canSkip == 1 ? "" : "es"} · $streak day streak',
                       style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        color: colors.onSurfaceVariant,
                         fontSize: 12.5,
                       ),
                     ),
@@ -813,64 +633,142 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
 
-        // 10. Reaction Mechanisms Feature Showcase
-        const SectionTitle('Reaction Mechanisms', icon: Icons.biotech_rounded),
+        // 7. Grouped MSc Chemistry Tools (iOS / Pixel Grouped List Container)
+        const SectionTitle('Chemistry Suite'),
+        GlowCard(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              _buildMscToolCard(
+                title: 'Chemistry Toolkit',
+                subtitle: '16 postgraduate calculators & solution builders',
+                icon: Icons.calculate_rounded,
+                color: colors.primary,
+                onTap: () {
+                  AppHaptics.selection();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ChemistryToolkitScreen(),
+                    ),
+                  );
+                },
+              ),
+              Divider(
+                height: 1,
+                indent: 64,
+                endIndent: 16,
+                color: colors.outlineVariant.withValues(alpha: 0.4),
+              ),
+              _buildMscToolCard(
+                title: 'Spectroscopy Hub',
+                subtitle: '¹H/¹³C NMR, FT-IR & mass spectrometry solver',
+                icon: Icons.graphic_eq_rounded,
+                color: AppColors.adaptive(context, AppColors.accentCyan),
+                onTap: () {
+                  AppHaptics.selection();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SpectroscopyHubScreen(),
+                    ),
+                  );
+                },
+              ),
+              Divider(
+                height: 1,
+                indent: 64,
+                endIndent: 16,
+                color: colors.outlineVariant.withValues(alpha: 0.4),
+              ),
+              _buildMscToolCard(
+                title: 'Pericyclic Rules & FMO',
+                subtitle: 'Woodward-Hoffmann, electrocyclic & cycloadditions',
+                icon: Icons.all_inclusive_rounded,
+                color: colors.tertiary,
+                onTap: () {
+                  AppHaptics.selection();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PericyclicHubScreen(),
+                    ),
+                  );
+                },
+              ),
+              Divider(
+                height: 1,
+                indent: 64,
+                endIndent: 16,
+                color: colors.outlineVariant.withValues(alpha: 0.4),
+              ),
+              _buildMscToolCard(
+                title: 'Exam Mode & Rubrics',
+                subtitle: '2M, 5M & 10M university model answers',
+                icon: Icons.school_rounded,
+                color: AppColors.adaptive(context, AppColors.accentGold),
+                onTap: () {
+                  AppHaptics.selection();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ExamModeScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+
+        // 8. Reaction Mechanisms Showcase
+        const SectionTitle('Reaction Mechanisms'),
         const ReactionMechanismsCard(),
 
-        // 11. Incomplete Flashcard Session
+        // 9. Incomplete Flashcard Session
         if (incompleteSession != null && incompleteSet != null) ...[
-          const SectionTitle(
-            'Incomplete Flashcard Session',
-            icon: Icons.pending_actions_rounded,
-          ),
+          const SectionTitle('Resume Session'),
           GlowCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Flashcard Review: ${incompleteSet.title}',
+                  incompleteSet.title,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 15,
+                    color: colors.onSurface,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(999),
                   child: LinearProgressIndicator(
                     value: incompleteSet.cardCount > 0
                         ? (incompleteSession.currentPosition /
                                   incompleteSet.cardCount)
                               .clamp(0, 1)
                         : 0,
-                    color: AppColors.adaptive(context, AppColors.accentCyan),
-                    backgroundColor: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerLowest,
+                    color: colors.primary,
+                    backgroundColor: colors.surfaceContainerHighest,
                     minHeight: 6,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
                   child: SpringPress(
                     child: FilledButton.tonal(
                       style: FilledButton.styleFrom(
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        foregroundColor: Theme.of(context)
-                            .colorScheme
-                            .onSurface,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute<void>(
                           builder: (_) => SmartFlashcardsStudyScreen(
-                            setId: incompleteSet!.id,
+                            setId: incompleteSet.id,
                           ),
                         ),
                       ),
@@ -886,33 +784,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
 
-        // 12. Upcoming Deadlines & Tests
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const SectionTitle(
-              'Upcoming Deadlines & Tests',
-              icon: Icons.event_note_rounded,
-            ),
-            SpringPress(
-              child: TextButton.icon(
-                onPressed: () => _showAddTestDialog(context, ref, state),
-                icon: Icon(
-                  Icons.add_rounded,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                label: Text(
-                  'Add',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
+        // 10. Upcoming Deadlines & Tests
+        SectionTitle(
+          'Upcoming Deadlines',
+          action: SpringPress(
+            child: TextButton.icon(
+              onPressed: () => _showAddTestDialog(context, ref, state),
+              icon: Icon(
+                Icons.add_rounded,
+                size: 17,
+                color: colors.primary,
+              ),
+              label: Text(
+                'Add',
+                style: TextStyle(
+                  color: colors.primary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
                 ),
               ),
             ),
-          ],
+          ),
         ),
         if (upcomingTests.isEmpty)
           GlowCard(
@@ -1024,14 +916,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           }),
 
         // 13. Academic Progress
-        const SectionTitle(
-          'Academic Progress',
-          icon: Icons.trending_up_rounded,
-        ),
+        const SectionTitle('Academic Progress'),
         _MyProgressSection(analytics: analytics),
-        const SizedBox(height: 14),
 
-        // 14. Daily Chemistry Concept
+        // 14. Study Insight & Daily Chemistry Concept
+        const SectionTitle('Daily Study Tip'),
+        const _DailyPsychologyFactCard(),
+        const SizedBox(height: 12),
         _DailyChemistryCard(item: dailyChem),
       ],
     );
@@ -1043,14 +934,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required IconData icon,
     required Color color,
   }) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          width: 0.6,
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 0.75,
         ),
       ),
       child: Column(
@@ -1067,21 +959,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             value,
             style: TextStyle(
-              color: AppColors.readableText(context, color),
-              fontSize: 18,
+              color: colors.onSurface,
+              fontSize: 22,
               fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -1091,29 +984,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _buildAccuracyCard(double accuracy, int totalQuestions) {
+    final colors = Theme.of(context).colorScheme;
     final hasData = totalQuestions > 0;
     final color = accuracy >= 70
         ? AppColors.adaptive(context, AppColors.statusSuccess)
         : AppColors.adaptive(context, AppColors.statusWarning);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          width: 0.6,
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 0.75,
         ),
       ),
       child: Row(
         children: [
           SizedBox(
-            width: 36,
-            height: 36,
+            width: 38,
+            height: 38,
             child: CustomPaint(
               painter: _RadialAccuracyPainter(
                 percent: hasData ? (accuracy / 100).clamp(0.0, 1.0) : 0.0,
                 color: color,
+                trackColor: colors.surfaceContainerHighest,
               ),
               child: Center(
                 child: Icon(
@@ -1124,29 +1019,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  'Quiz Accuracy',
+                  'Accuracy',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
-                  hasData ? '${accuracy.toStringAsFixed(0)}%' : 'N/A',
+                  hasData ? '${accuracy.toStringAsFixed(0)}%' : '—',
                   style: TextStyle(
-                    color: AppColors.readableText(context, color),
-                    fontSize: 16,
+                    color: colors.onSurface,
+                    fontSize: 19,
                     fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -1159,14 +1055,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _buildStreakCard(int streakDays) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          width: 0.6,
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 0.75,
         ),
       ),
       child: Row(
@@ -1175,33 +1072,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             width: 36,
             height: 28,
             child: CustomPaint(
-              painter: _StreakSparklinePainter(streakDays: streakDays),
+              painter: _StreakSparklinePainter(
+                streakDays: streakDays,
+                trackColor: colors.surfaceContainerHighest,
+              ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  'Study Streak',
+                  'Streak',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
-                  '$streakDays Day${streakDays == 1 ? "" : "s"}',
+                  '$streakDays day${streakDays == 1 ? "" : "s"}',
                   style: TextStyle(
-                    color: AppColors.adaptive(context, AppColors.accentGold),
-                    fontSize: 16,
+                    color: colors.onSurface,
+                    fontSize: 19,
                     fontWeight: FontWeight.w700,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    letterSpacing: -0.4,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -1219,30 +1120,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required Color color,
     required VoidCallback onTap,
   }) {
-    return SpringPress(
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-              width: 0.6,
-            ),
-          ),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: color, size: 20),
+                child: Icon(icon, color: color, size: 19),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1252,9 +1147,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Text(
                       title,
                       style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                        color: Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14.5,
+                        color: colors.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1263,8 +1158,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 11.5,
+                        color: colors.onSurfaceVariant,
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -1272,7 +1167,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               Icon(
                 Icons.chevron_right_rounded,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: colors.onSurfaceVariant,
                 size: 20,
               ),
             ],
@@ -1523,41 +1418,53 @@ class _QuickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return SpringPress(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-              width: 0.6,
-            ),
+      pressedScale: .94,
+      child: Material(
+        color: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: 0.35),
+            width: 0.75,
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                color: Theme.of(context).colorScheme.primary,
-                size: 22,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.onSurface,
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: colors.secondaryContainer,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: colors.onSecondaryContainer,
+                    size: 18,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 7),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1754,10 +1661,15 @@ class _NextClassCard extends ConsumerWidget {
 }
 
 class _RadialAccuracyPainter extends CustomPainter {
-  _RadialAccuracyPainter({required this.percent, required this.color});
+  _RadialAccuracyPainter({
+    required this.percent,
+    required this.color,
+    this.trackColor = const Color(0x1AFFFFFF),
+  });
 
   final double percent;
   final Color color;
+  final Color trackColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1765,7 +1677,7 @@ class _RadialAccuracyPainter extends CustomPainter {
     final radius = (size.width / 2) - 3.5;
 
     final bgPaint = Paint()
-      ..color = const Color(0x1AFFFFFF)
+      ..color = trackColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.5;
     canvas.drawCircle(center, radius, bgPaint);
@@ -1788,13 +1700,19 @@ class _RadialAccuracyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RadialAccuracyPainter old) =>
-      old.percent != percent || old.color != color;
+      old.percent != percent ||
+      old.color != color ||
+      old.trackColor != trackColor;
 }
 
 class _StreakSparklinePainter extends CustomPainter {
-  _StreakSparklinePainter({required this.streakDays});
+  _StreakSparklinePainter({
+    required this.streakDays,
+    this.trackColor = const Color(0x1AFFFFFF),
+  });
 
   final int streakDays;
+  final Color trackColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1817,7 +1735,7 @@ class _StreakSparklinePainter extends CustomPainter {
             ? AppColors.accentGold.withValues(
                 alpha: 0.55 + ((i + 1) / bars) * 0.45,
               )
-            : const Color(0x1AFFFFFF)
+            : trackColor
         ..style = PaintingStyle.fill;
 
       canvas.drawRRect(
@@ -1832,7 +1750,7 @@ class _StreakSparklinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _StreakSparklinePainter old) =>
-      old.streakDays != streakDays;
+      old.streakDays != streakDays || old.trackColor != trackColor;
 }
 
 class _MyProgressSection extends StatelessWidget {
@@ -1917,6 +1835,9 @@ class _MyProgressSection extends StatelessWidget {
                         painter: _RadialAccuracyPainter(
                           percent: (accuracy / 100).clamp(0.0, 1.0),
                           color: accuracyColor,
+                          trackColor: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHighest,
                         ),
                         child: Center(
                           child: Icon(

@@ -47,6 +47,7 @@ class _PeptideLibraryScreenState extends State<PeptideLibraryScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
               LiquidGlassContainer(
+                enableBlur: false,
                 borderRadius: 28,
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -150,6 +151,7 @@ class _PeptideDetailState extends State<_PeptideDetail> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
           children: [
             LiquidGlassContainer(
+              enableBlur: false,
               borderRadius: 28,
               padding: const EdgeInsets.all(16),
               child: Column(

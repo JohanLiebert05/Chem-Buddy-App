@@ -303,16 +303,20 @@ class _PdfQuizScreenState extends ConsumerState<PdfQuizScreen> {
             // Progress Bar
             Row(
               children: [
-                Text(
-                  'QUESTION ${_currentIndex + 1} OF $total',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
-                    letterSpacing: 1.1,
+                Expanded(
+                  child: Text(
+                    'QUESTION ${_currentIndex + 1} OF $total',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 11,
+                      letterSpacing: 1.1,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -340,7 +344,9 @@ class _PdfQuizScreenState extends ConsumerState<PdfQuizScreen> {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 6,
-                backgroundColor: Colors.white10,
+                backgroundColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest,
                 valueColor: AlwaysStoppedAnimation<Color>(
                   Theme.of(context).colorScheme.primary,
                 ),
@@ -545,7 +551,7 @@ class _PdfQuizScreenState extends ConsumerState<PdfQuizScreen> {
               final isCorrect = q.correctIndex == optIdx;
 
               Color borderColor = Theme.of(context).colorScheme.outlineVariant;
-              Color textColor = Colors.white;
+              Color textColor = Theme.of(context).colorScheme.onSurface;
 
               if (_submittedCurrent) {
                 if (isCorrect) {

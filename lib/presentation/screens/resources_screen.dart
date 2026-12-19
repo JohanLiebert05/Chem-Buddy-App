@@ -32,10 +32,18 @@ import 'smart_flashcards_hub.dart';
 import 'spectroscopy_hub_screen.dart';
 import 'syllabus_browser_screen.dart';
 import 'study_mode_screen.dart';
+import 'intuition_lab_screen.dart';
+import 'newsletter_screen.dart';
+import 'inorganic_study_screen.dart';
+import '../../data/services/intuition_lab_catalog.dart';
+import '../../data/services/newsletter_curious_catalog.dart';
 
 enum LibrarySection {
   study('Study Mode', Icons.school_outlined, '60 organic levels · saved progress & streaks'),
-  curious('Curious', Icons.lightbulb_outline_rounded, 'Questions worth exploring · diagrams & explanations'),
+  inorganicStudy('Inorganic Track', Icons.hexagon_outlined, '60 inorganic levels · basics to MSc + smart tools'),
+  curious('Curious', Icons.lightbulb_outline_rounded, 'Questions worth exploring · interactive motion labs'),
+  intuition('Intuition Lab', Icons.bolt_rounded, 'What happens next? · interactive micro-experiments'),
+  newsletter('Newsletter', Icons.newspaper_rounded, 'World news, 18 CURIOUS reads & Indian journals'),
   pdfs(
     'PDFs',
     Icons.picture_as_pdf_outlined,
@@ -140,7 +148,9 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
             ),
             backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow
                 .withValues(alpha: 0.94),
-            borderColor: Colors.white.withValues(alpha: 0.14),
+            borderColor: Theme.of(
+              context,
+            ).colorScheme.outlineVariant.withValues(alpha: 0.45),
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -152,7 +162,9 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant.withValues(alpha: 0.7),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -182,15 +194,28 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                ...LibrarySection.values.map((section) {
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: LibrarySection.values.map((section) {
                   final isSelected = _currentSection == section;
                   String countStr;
                   switch (section) {
                     case LibrarySection.study:
                       countStr = '60 Levels';
                       break;
+                    case LibrarySection.inorganicStudy:
+                      countStr = '60 Levels';
+                      break;
                     case LibrarySection.curious:
                       countStr = '60 Questions';
+                      break;
+                    case LibrarySection.intuition:
+                      countStr = '${intuitionExperiments.length} Labs';
+                      break;
+                    case LibrarySection.newsletter:
+                      countStr = '${curiousReads.length} Reads';
                       break;
                     case LibrarySection.pdfs:
                       countStr = '$pdfCount';
@@ -339,7 +364,10 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
                       ),
                     ),
                   );
-                }),
+                }).toList(),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -351,97 +379,88 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
+    final colors = Theme.of(context).colorScheme;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
       children: [
-        // ==========================================
-        // 1. CLEAN HEADER (LIBRARY + 3-DOT MENU)
-        // ==========================================
+        // 1. Editorial Header
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'LIBRARY',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                    color: Theme.of(context).colorScheme.onSurface,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Library',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.7,
+                      color: colors.onSurface,
+                    ),
                   ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'MSc Chemistry Knowledge Base',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(height: 2),
+                  Text(
+                    'MSc Chemistry reference & coursework',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: 12),
             Semantics(
               label: 'Library sections',
               button: true,
               child: SpringPress(
-                child: InkWell(
-                  onTap: () => _showSectionPicker(context),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.more_vert,
-                      color: Theme.of(context).colorScheme.onSurface,
-                      size: 20,
-                    ),
+                child: IconButton.filledTonal(
+                  tooltip: 'All sections',
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.surfaceContainer,
+                    foregroundColor: colors.onSurface,
+                    minimumSize: const Size(42, 42),
                   ),
+                  onPressed: () => _showSectionPicker(context),
+                  icon: const Icon(Icons.tune_rounded, size: 20),
                 ),
               ),
             ),
           ],
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
 
-        // ==========================================
-        // 2. SEARCH BAR
-        // ==========================================
+        // 2. Pill Search Field (iOS / Pixel Search Bar)
         TextField(
           controller: _searchController,
           style: TextStyle(
-            fontSize: 13.5,
-            color: Theme.of(context).colorScheme.onSurface,
+            fontSize: 14,
+            color: colors.onSurface,
           ),
           decoration: InputDecoration(
             hintText: 'Search PDFs, reactions, flashcards, tools…',
             hintStyle: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 13,
+              color: colors.onSurfaceVariant,
+              fontSize: 13.5,
             ),
             prefixIcon: Icon(
-              Icons.search,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              Icons.search_rounded,
+              color: colors.onSurfaceVariant,
               size: 20,
             ),
             suffixIcon: _searchQuery.isNotEmpty
                 ? SpringPress(
                     child: IconButton(
                       icon: Icon(
-                        Icons.clear,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        Icons.cancel_rounded,
+                        color: colors.onSurfaceVariant,
                         size: 18,
                       ),
                       onPressed: () {
@@ -452,97 +471,271 @@ class _ResourcesScreenState extends ConsumerState<ResourcesScreen> {
                   )
                 : null,
             filled: true,
-            fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+            fillColor: colors.surfaceContainer,
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 12,
+              horizontal: 18,
+              vertical: 13,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
+              borderRadius: BorderRadius.circular(24),
+              borderSide: BorderSide.none,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
+              borderRadius: BorderRadius.circular(24),
+              borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(24),
               borderSide: BorderSide(
-                color: Theme.of(context).colorScheme.primary,
-                width: 1.5,
+                color: colors.primary.withValues(alpha: 0.6),
+                width: 1.3,
               ),
             ),
           ),
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
 
-        // ==========================================
-        // 3. SEARCH RESULTS OR SECTION CONTENT
-        // ==========================================
+        // 3. Search Results or Section Content
         if (_searchQuery.isNotEmpty)
           _buildGlobalSearchResults(context, state)
         else ...[
-          // Horizontal Section Selector Bar (Direct 1-tap switching)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
             child: Row(
               children: LibrarySection.values.map((section) {
                 final isSel = _currentSection == section;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: SpringPress(
-                    child: ChoiceChip(
-                      avatar: Icon(
-                        section.icon,
-                        size: 16,
-                        color: isSel
-                            ? Theme.of(context).colorScheme.onSurface
-                            : Theme.of(context).colorScheme.primary,
-                      ),
-                      label: Text(
-                        section.title,
-                        style: TextStyle(
-                          color: isSel
-                              ? Theme.of(context).colorScheme.onSurface
-                              : Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
-                          fontSize: 12.5,
+                    child: Material(
+                      color: isSel
+                          ? colors.secondaryContainer
+                          : colors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(999),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () {
+                          if (!isSel) {
+                            AppHaptics.selection();
+                            setState(() => _currentSection = section);
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 9,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                section.icon,
+                                size: 16,
+                                color: isSel
+                                    ? colors.onSecondaryContainer
+                                    : colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                section.title,
+                                style: TextStyle(
+                                  color: isSel
+                                      ? colors.onSecondaryContainer
+                                      : colors.onSurfaceVariant,
+                                  fontWeight: isSel
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      selected: isSel,
-                      selectedColor: Theme.of(context).colorScheme.primary,
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHigh,
-                      side: BorderSide(
-                        color: isSel
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                      onSelected: (val) {
-                        if (val) {
-                          AppHaptics.selection();
-                          setState(() => _currentSection = section);
-                        }
-                      },
                     ),
                   ),
                 );
               }).toList(),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
           // Main Section Content
           if (_currentSection == LibrarySection.study)
             const OrganicStudyEntrypoints(onlyCurious:false)
+          else if (_currentSection == LibrarySection.inorganicStudy)
+            LiquidGlassContainer(
+              enableBlur: false,
+              borderRadius: 28,
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          Icons.hexagon_outlined,
+                          color: Theme.of(context).colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Basics of Inorganic Chemistry',
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              '60 levels · 12 chapters · CFSE, 18e⁻, Wade & Point Groups',
+                              style: TextStyle(
+                                fontSize: 12.2,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(builder: (_) => const InorganicStudyScreen()),
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: const Text('Open Inorganic Study Mode'),
+                  ),
+                ],
+              ),
+            )
           else if (_currentSection == LibrarySection.curious)
             const OrganicStudyEntrypoints(onlyCurious:true)
+          else if (_currentSection == LibrarySection.intuition)
+            LiquidGlassContainer(
+              enableBlur: false,
+              borderRadius: 28,
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(
+                          Icons.bolt_rounded,
+                          color: colors.onPrimaryContainer,
+                          size: 21,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'What Happens Next? · Intuition Lab',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${intuitionExperiments.length} motion-driven micro-experiments across bench tests, NMR D₂O shakes, stereoelectronic locks and chemoselectivity duels.',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.42,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SpringPress(
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Launch Intuition Lab'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const IntuitionLabScreen(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (_currentSection == LibrarySection.newsletter)
+            LiquidGlassContainer(
+              enableBlur: false,
+              borderRadius: 28,
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: colors.secondaryContainer,
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(
+                          Icons.newspaper_rounded,
+                          color: colors.onSecondaryContainer,
+                          size: 21,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'ChemBuddy Newsletter',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Chemistry Around the World from credible publishers plus ${curiousReads.length} original CURIOUS deep reads with chemical perspectives, formulas, and references.',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.42,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SpringPress(
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.menu_book_rounded),
+                      label: const Text('Open Newsletter'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const NewsletterScreen(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
           else if (_currentSection == LibrarySection.pdfs)
             const PdfLibraryScreen(embedded: true)
           else if (_currentSection == LibrarySection.periodicTable) ...[

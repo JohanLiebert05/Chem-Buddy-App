@@ -306,33 +306,119 @@ class GeminiFlashcardService {
             terms = _extractKeywordsFromText('$q $a', top);
           }
 
-          final rawType = '${e['card_type'] ?? e['cardType'] ?? e['type'] ?? 'understanding'}';
-          final cardType = FlashcardType.values.firstWhere(
-            (t) => t.name == rawType,
-            orElse: () => FlashcardType.understanding,
+          final rawType =
+              '${e['card_type'] ?? e['cardType'] ?? e['type'] ?? ''}'
+                  .toLowerCase()
+                  .trim();
+          final cardType = _resolveCardType(rawType, q, a, e['choices']);
+
+          final rawDiff = '${e['difficulty'] ?? e['level'] ?? 'medium'}'
+              .toLowerCase()
+              .trim();
+          final difficulty = FlashcardDifficulty.values.firstWhere(
+            (d) => d.name == rawDiff,
+            orElse: () => _inferDifficulty(q, a, cardType),
           );
+
+          final rawChoices = e['choices'] ?? e['options'];
+          final choices = rawChoices is List
+              ? rawChoices
+                    .map((c) => ChemistryTextFormatter.format(c.toString().trim()))
+                    .where((c) => c.isNotEmpty)
+                    .toList()
+              : const <String>[];
 
           int? pageNum = e['page_number'] as int? ?? e['pageNumber'] as int?;
           if (pageNum == null && bundle != null && bundle.pages.isNotEmpty) {
             pageNum = _locatePageForText(q, bundle);
           }
 
-          final snippet = (e['source_snippet'] ?? e['sourceSnippet'] ?? '') as String;
-          final finalAnswer = expl.isNotEmpty && !a.contains(expl) ? '$a\n\n*Key Note: $expl*' : a;
+          final snippet =
+              (e['source_snippet'] ?? e['sourceSnippet'] ?? '') as String;
+          final subject = (e['subject'] ?? '').toString().trim();
 
           return GeneratedCard(
             question: ChemistryTextFormatter.format(q),
-            answer: ChemistryTextFormatter.format(finalAnswer),
+            answer: ChemistryTextFormatter.format(a),
+            explanation: ChemistryTextFormatter.format(expl),
+            subject: subject,
+            difficulty: difficulty,
+            choices: choices,
             topic: top.isEmpty ? defaultTopic : top,
             keyTerms: terms.take(5).toList(),
             pageNumber: pageNum ?? 1,
-            sourceSnippet: snippet.isNotEmpty ? snippet : 'Source verified from $defaultTopic',
+            sourceSnippet: snippet.isNotEmpty
+                ? snippet
+                : 'Source verified from $defaultTopic',
             cardType: cardType,
             isStrictPdfGrounded: true,
           );
         })
         .where((e) => e.question.length > 5 && e.answer.length > 1)
         .toList();
+  }
+
+  static FlashcardType _resolveCardType(
+    String raw,
+    String q,
+    String a,
+    Object? choices,
+  ) {
+    if (choices is List && choices.length >= 2) {
+      return FlashcardType.multipleChoice;
+    }
+    for (final t in FlashcardType.values) {
+      if (t.name.toLowerCase() == raw) return t;
+    }
+    final lq = q.toLowerCase();
+    if (lq.contains('___') || lq.contains('fill in')) {
+      return FlashcardType.fillInBlank;
+    }
+    if (lq.contains('compare') ||
+        lq.contains('difference') ||
+        lq.contains('distinguish') ||
+        lq.contains(' vs ')) {
+      return FlashcardType.comparison;
+    }
+    if (lq.contains('mechanism') ||
+        lq.contains('reagent') ||
+        lq.contains('product') ||
+        a.contains('→')) {
+      return FlashcardType.mechanism;
+    }
+    if (lq.contains('formula') ||
+        lq.contains('equation') ||
+        lq.contains('calculate') ||
+        a.contains('=')) {
+      return FlashcardType.formula;
+    }
+    if (lq.startsWith('define ') || lq.startsWith('what is the definition')) {
+      return FlashcardType.definition;
+    }
+    if (lq.contains('application') ||
+        lq.contains('used in') ||
+        lq.contains('real-world')) {
+      return FlashcardType.application;
+    }
+    return FlashcardType.recall;
+  }
+
+  static FlashcardDifficulty _inferDifficulty(
+    String q,
+    String a,
+    FlashcardType type,
+  ) {
+    if (type == FlashcardType.mechanism ||
+        type == FlashcardType.comparison ||
+        a.length > 220) {
+      return FlashcardDifficulty.hard;
+    }
+    if (type == FlashcardType.definition ||
+        type == FlashcardType.fillInBlank ||
+        a.length < 90) {
+      return FlashcardDifficulty.easy;
+    }
+    return FlashcardDifficulty.medium;
   }
 
   /// Locates the most probable page number in the bundle for a given question text.

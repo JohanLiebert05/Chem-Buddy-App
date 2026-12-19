@@ -200,6 +200,7 @@ class _PubChemLookupScreenState extends State<PubChemLookupScreen> {
     final cid = compound['CID'] as int;
     final image = Uri.https(_host, '/rest/pug/compound/cid/$cid/PNG');
     return LiquidGlassContainer(
+      enableBlur: false,
       borderRadius: 26,
       padding: const EdgeInsets.all(16),
       child: Column(

@@ -9,8 +9,10 @@ import '../../core/widgets/chemistry_markdown_view.dart';
 import '../../core/widgets/glow_card.dart';
 import '../../core/widgets/study_hub_shell.dart';
 import '../../core/widgets/curiosity_cabinet.dart';
+import '../../data/services/pericyclic_intelligence.dart';
 import '../../data/services/pericyclic_service.dart';
 import '../widgets/pericyclic_3d_orbital_view.dart';
+import '../widgets/pericyclic_fmo_diagrams.dart';
 import 'reaction_mechanism_screen.dart';
 
 class PericyclicHubScreen extends StatefulWidget {
@@ -25,9 +27,25 @@ class _PericyclicHubScreenState extends State<PericyclicHubScreen>
   late TabController _tabController;
 
   // Predictor state
+  int _fmoMode = 0; // 0: Woodward–Hoffmann, 1: Diels–Alder FMO, 2: Hückel MO Lab
   PericyclicType _selectedType = PericyclicType.electrocyclic;
-  int _selectedElectrons = 4; // 4 or 6
+  int _selectedElectrons = 4; // 2, 4, 6, or 8
+  int _antarafacialCount = 0;
   ReactionCondition _selectedCondition = ReactionCondition.thermal;
+  AlkeneGeometry _alkeneGeometry = AlkeneGeometry.ee;
+  double _rotationProgress = 0.72;
+
+  // Diels–Alder FMO Workbench state
+  DieneSubstituent _dieneSub = DieneSubstituent.c1Edg;
+  DienophileSubstituent _dienophileSub = DienophileSubstituent.ewg;
+
+  // Hückel Polyene MO state
+  int _huckelCarbons = 4;
+  int _huckelCharge = 0;
+  int _huckelSelectedMo = 2;
+
+  // Selection rules filter state
+  String _rulesFilter = 'All';
 
   // 3D Studio state
   int _selected3DIndex = 0;
@@ -168,11 +186,13 @@ class _PericyclicHubScreenState extends State<PericyclicHubScreen>
         // Orbital Switcher (if multiple orbitals available)
         if (orbitals.length > 1) ...[
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white12),
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,36 +276,32 @@ class _PericyclicHubScreenState extends State<PericyclicHubScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF1E1B4B).withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(12),
+              color: Theme.of(context).colorScheme.tertiaryContainer.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: const Color(0xFFA855F7).withValues(alpha: 0.4),
+                color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4),
               ),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.auto_fix_high_rounded,
-                      color: Color(0xFFA855F7),
-                      size: 18,
+                Icon(
+                  Icons.auto_fix_high_rounded,
+                  color: Theme.of(context).colorScheme.tertiary,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Highlight Endo Secondary Orbital Overlap',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Highlight Endo Secondary Orbital Overlap',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 Switch(
                   value: _showSecondaryOverlap,
-                  activeThumbColor: const Color(0xFFA855F7),
                   onChanged: (val) {
                     AppHaptics.selection();
                     setState(() => _showSecondaryOverlap = val);
@@ -395,7 +411,7 @@ class _PericyclicHubScreenState extends State<PericyclicHubScreen>
               _buildDetailRow(
                 'Nodal Topology:',
                 '${activeOrb.nodes} Nodal Plane(s) • ${activeOrb.description}',
-                Colors.white70,
+                Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               const SizedBox(height: 12),
               Text(
@@ -420,8 +436,8 @@ class _PericyclicHubScreenState extends State<PericyclicHubScreen>
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(8),
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: AppColors.adaptive(
                         context,
@@ -467,318 +483,642 @@ class _PericyclicHubScreenState extends State<PericyclicHubScreen>
   }
 
   // ----------------------------------------------------
-  // 2. FMO Predictor Tab
+  // 2. Intelligent FMO Workbench Tab
   // ----------------------------------------------------
   Widget _buildPredictorTab() {
+    final colors = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              key: const ValueKey('fmo-mode-wh'),
+              label: const Text('W–H & Electrocyclic'),
+              selected: _fmoMode == 0,
+              onSelected: (_) => setState(() => _fmoMode = 0),
+            ),
+            ChoiceChip(
+              key: const ValueKey('fmo-mode-da'),
+              label: const Text('Diels–Alder FMO'),
+              selected: _fmoMode == 1,
+              onSelected: (_) => setState(() => _fmoMode = 1),
+            ),
+            ChoiceChip(
+              key: const ValueKey('fmo-mode-huckel'),
+              label: const Text('Hückel MO Lab'),
+              selected: _fmoMode == 2,
+              onSelected: (_) => setState(() => _fmoMode = 2),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (_fmoMode == 0)
+          ..._buildWoodwardHoffmannWorkbench(colors)
+        else if (_fmoMode == 1)
+          ..._buildDielsAlderWorkbench(colors)
+        else
+          ..._buildHuckelLab(colors),
+      ],
+    );
+  }
+
+  List<Widget> _buildWoodwardHoffmannWorkbench(ColorScheme colors) {
+    final isThermal = _selectedCondition == ReactionCondition.thermal;
     final prediction = PericyclicService.predict(
       type: _selectedType,
       electrons: _selectedElectrons,
       condition: _selectedCondition,
     );
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        GlowCard(
-          borderColor: Theme.of(context).colorScheme.primary
-              .withValues(alpha: 0.4),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Reaction Parameters',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Reaction Type:',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              SegmentedButton<PericyclicType>(
-                segments: const [
-                  ButtonSegment(
-                    value: PericyclicType.electrocyclic,
-                    label: Text(
-                      'Electrocyclic',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  ButtonSegment(
-                    value: PericyclicType.cycloaddition,
-                    label: Text('Cycloadd.', style: TextStyle(fontSize: 11)),
-                  ),
-                  ButtonSegment(
-                    value: PericyclicType.sigmatropic,
-                    label: Text('Sigmatropic', style: TextStyle(fontSize: 11)),
-                  ),
-                ],
-                selected: {_selectedType},
-                onSelectionChanged: (set) {
-                  AppHaptics.selection();
-                  setState(() => _selectedType = set.first);
-                },
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Electron Framework (π / σ):',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: SpringPress(
-                      child: ChoiceChip(
-                        label: const Center(
-                          child: Text('4n Electrons (e.g. 4π)'),
-                        ),
-                        selected: _selectedElectrons == 4,
-                        onSelected: (selected) {
-                          if (selected) {
-                            AppHaptics.selection();
-                            setState(() => _selectedElectrons = 4);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SpringPress(
-                      child: ChoiceChip(
-                        label: const Center(
-                          child: Text('4n + 2 Electrons (e.g. 6π)'),
-                        ),
-                        selected: _selectedElectrons == 6,
-                        onSelected: (selected) {
-                          if (selected) {
-                            AppHaptics.selection();
-                            setState(() => _selectedElectrons = 6);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Activation Mode:',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: SpringPress(
-                      child: ChoiceChip(
-                        label: const Center(child: Text('Thermal (Δ)')),
-                        selected:
-                            _selectedCondition == ReactionCondition.thermal,
-                        onSelected: (selected) {
-                          if (selected) {
-                            AppHaptics.selection();
-                            setState(
-                              () => _selectedCondition =
-                                  ReactionCondition.thermal,
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SpringPress(
-                      child: ChoiceChip(
-                        label: const Center(child: Text('Photochemical (hν)')),
-                        selected:
-                            _selectedCondition ==
-                            ReactionCondition.photochemical,
-                        onSelected: (selected) {
-                          if (selected) {
-                            AppHaptics.selection();
-                            setState(
-                              () => _selectedCondition =
-                                  ReactionCondition.photochemical,
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        GlowCard(
-          borderColor: prediction.isThermallyAllowed
-              ? AppColors.adaptive(
-                  context,
-                  AppColors.statusSuccess,
-                ).withValues(alpha: 0.5)
-              : Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    prediction.isThermallyAllowed
-                        ? Icons.check_circle_rounded
-                        : Icons.wb_sunny_rounded,
-                    color: prediction.isThermallyAllowed
-                        ? AppColors.adaptive(context, AppColors.statusSuccess)
-                        : Theme.of(context).colorScheme.primary,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Predicted Mode: ${prediction.allowedMode}',
-                    style: TextStyle(
-                      color: prediction.isThermallyAllowed
-                          ? AppColors.adaptive(context, AppColors.statusSuccess)
-                          : Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _buildDetailRow(
-                'Symmetry Conservation:',
-                prediction.transitionStateSymmetry,
-                Colors.white,
-              ),
-              const SizedBox(height: 8),
-              _buildDetailRow(
-                'Active FMO:',
-                prediction.homoState,
-                Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 12),
-              Divider(color: Theme.of(context).colorScheme.outlineVariant),
-              const SizedBox(height: 8),
-              Text(
-                'Stereochemical Benchmark Example:',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              ChemistryMarkdownView(
-                text: prediction.stereochemistryExample,
-                textStyle: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 13,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+    final wh = GeneralizedWhResult.evaluate(
+      totalElectrons: _selectedElectrons,
+      antarafacialCount: _antarafacialCount,
+      isThermal: isThermal,
+      reactionClass: _selectedType.name,
     );
-  }
+    final stereo = ElectrocyclicStereoResult.solve(
+      electrons: _selectedElectrons,
+      geometry: _alkeneGeometry,
+      isThermal: isThermal,
+    );
 
-  // ----------------------------------------------------
-  // 3. Woodward-Hoffmann Rules Tab
-  // ----------------------------------------------------
-  Widget _buildRulesTab() {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: PericyclicService.selectionRules.length,
-      itemBuilder: (context, index) {
-        final rule = PericyclicService.selectionRules[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: AppCard(
-            padding: const EdgeInsets.all(16),
-            child: Column(
+    return [
+      GlowCard(
+        borderColor: colors.primary.withValues(alpha: 0.4),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Reaction Parameters',
+              style: TextStyle(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<PericyclicType>(
+              segments: const [
+                ButtonSegment(
+                  value: PericyclicType.electrocyclic,
+                  label: Text('Electrocyclic', style: TextStyle(fontSize: 11)),
+                ),
+                ButtonSegment(
+                  value: PericyclicType.cycloaddition,
+                  label: Text('Cycloadd.', style: TextStyle(fontSize: 11)),
+                ),
+                ButtonSegment(
+                  value: PericyclicType.sigmatropic,
+                  label: Text('Sigmatropic', style: TextStyle(fontSize: 11)),
+                ),
+              ],
+              selected: {_selectedType},
+              onSelectionChanged: (set) {
+                AppHaptics.selection();
+                setState(() => _selectedType = set.first);
+              },
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Total Participating Electrons (π + σ):',
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in [2, 4, 6, 8])
+                  ChoiceChip(
+                    label: Text('$e e⁻ (${e % 4 == 0 ? '4n' : '4n+2'})'),
+                    selected: _selectedElectrons == e,
+                    onSelected: (_) {
+                      AppHaptics.selection();
+                      setState(() => _selectedElectrons = e);
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Thermal (Δ)'),
+                  selected: isThermal,
+                  onSelected: (_) {
+                    AppHaptics.selection();
+                    setState(() => _selectedCondition = ReactionCondition.thermal);
+                  },
+                ),
+                ChoiceChip(
+                  label: const Text('Photochemical (hν)'),
+                  selected: !isThermal,
+                  onSelected: (_) {
+                    AppHaptics.selection();
+                    setState(
+                      () => _selectedCondition = ReactionCondition.photochemical,
+                    );
+                  },
+                ),
+                ChoiceChip(
+                  label: const Text('All suprafacial (a=0)'),
+                  selected: _antarafacialCount == 0,
+                  onSelected: (_) => setState(() => _antarafacialCount = 0),
+                ),
+                ChoiceChip(
+                  label: const Text('1 antarafacial (a=1)'),
+                  selected: _antarafacialCount == 1,
+                  onSelected: (_) => setState(() => _antarafacialCount = 1),
+                ),
+              ],
+            ),
+            if (_selectedType == PericyclicType.electrocyclic) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Polyene Terminal Alkene Geometry:',
+                style: TextStyle(
+                  color: colors.onSurfaceVariant,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final g in AlkeneGeometry.values)
+                    ChoiceChip(
+                      label: Text(g.label),
+                      selected: _alkeneGeometry == g,
+                      onSelected: (_) => setState(() => _alkeneGeometry = g),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      GlowCard(
+        borderColor: (wh.isSymmetryAllowed
+                ? AppColors.adaptive(context, AppColors.statusSuccess)
+                : colors.error)
+            .withValues(alpha: 0.55),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      rule.reactionType,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
+                Icon(
+                  wh.isSymmetryAllowed
+                      ? (wh.isGeometricallyFeasible
+                          ? Icons.check_circle_rounded
+                          : Icons.warning_amber_rounded)
+                      : Icons.cancel_rounded,
+                  color: wh.isSymmetryAllowed
+                      ? (wh.isGeometricallyFeasible
+                          ? AppColors.adaptive(context, AppColors.statusSuccess)
+                          : colors.tertiary)
+                      : colors.error,
+                  size: 22,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Predicted Mode: ${prediction.allowedMode}',
+                    style: TextStyle(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary
-                            .withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        rule.electronCount,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                _buildDetailRow(
-                  'Thermal (Δ):',
-                  rule.thermalMode,
-                  AppColors.adaptive(context, AppColors.statusSuccess),
-                ),
-                const SizedBox(height: 6),
-                _buildDetailRow(
-                  'Photochemical (hν):',
-                  rule.photochemicalMode,
-                  AppColors.adaptive(context, AppColors.accentCyan),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  rule.homoSymmetry,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 11.5,
-                    fontStyle: FontStyle.italic,
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 10),
+            _buildDetailRow(
+              'Generalized W–H:',
+              wh.summary,
+              wh.isSymmetryAllowed
+                  ? AppColors.adaptive(context, AppColors.statusSuccess)
+                  : colors.error,
+            ),
+            const SizedBox(height: 6),
+            _buildDetailRow(
+              'TS Topology:',
+              wh.topology,
+              colors.onSurface,
+            ),
+            const SizedBox(height: 6),
+            _buildDetailRow(
+              'Feasibility Note:',
+              wh.caveat,
+              wh.isGeometricallyFeasible ? colors.primary : colors.tertiary,
+            ),
+            const SizedBox(height: 6),
+            _buildDetailRow(
+              'Active FMO:',
+              prediction.homoState,
+              colors.primary,
+            ),
+            if (_selectedType == PericyclicType.electrocyclic) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    ElectrocyclicRotationCanvas(
+                      result: stereo,
+                      progress: _rotationProgress,
+                    ),
+                    Slider(
+                      value: _rotationProgress,
+                      onChanged: (v) => setState(() => _rotationProgress = v),
+                    ),
+                    Text(
+                      '${stereo.mnemonic}  ·  ${stereo.exampleOutcome}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.2,
+                        fontWeight: FontWeight.w700,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Divider(color: colors.outlineVariant),
+            const SizedBox(height: 6),
+            ChemistryMarkdownView(
+              text: prediction.stereochemistryExample,
+              textStyle: TextStyle(
+                color: colors.onSurfaceVariant,
+                fontSize: 12.8,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildDielsAlderWorkbench(ColorScheme colors) {
+    final da = DielsAlderFmoResult.analyze(
+      diene: _dieneSub,
+      dienophile: _dienophileSub,
+    );
+    return [
+      GlowCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Diels–Alder FMO & Regioselectivity',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                color: colors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Diene Substituent (4π):',
+              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final d in DieneSubstituent.values)
+                  ChoiceChip(
+                    label: Text(d.label),
+                    selected: _dieneSub == d,
+                    onSelected: (_) => setState(() => _dieneSub = d),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Dienophile Substituent (2π):',
+              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final p in DienophileSubstituent.values)
+                  ChoiceChip(
+                    label: Text(p.label),
+                    selected: _dienophileSub == p,
+                    onSelected: (_) => setState(() => _dienophileSub = p),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      GlowCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DielsAlderFmoCanvas(result: da),
+            const SizedBox(height: 10),
+            _buildDetailRow('Electron Demand:', da.demandType, colors.primary),
+            const SizedBox(height: 6),
+            _buildDetailRow('Controlling Pair:', da.dominantInteraction, colors.secondary),
+            const SizedBox(height: 6),
+            _buildDetailRow('Predicted Regioisomer:', da.regioisomer, colors.tertiary),
+            const SizedBox(height: 6),
+            _buildDetailRow('Relative Rate:', da.rateAssessment, colors.onSurface),
+            const SizedBox(height: 6),
+            _buildDetailRow(
+              'Endo Rule:',
+              da.endoPreferred
+                  ? 'Kinetic ENDO favoured (secondary π* orbital overlap with dienophile EWG)'
+                  : 'Minimal secondary orbital preference; sterics guide ratio',
+              colors.onSurfaceVariant,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              da.coefficientSummary,
+              style: TextStyle(
+                fontSize: 12.6,
+                height: 1.45,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildHuckelLab(ColorScheme colors) {
+    final result = HuckelPolyeneResult.solve(
+      carbons: _huckelCarbons,
+      charge: _huckelCharge,
+    );
+    final selectedMo = _huckelSelectedMo.clamp(1, result.carbons);
+    final level = result.levels[selectedMo - 1];
+    return [
+      GlowCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Exact Hückel Linear Polyene MO Solver',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                color: colors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Conjugated Chain Length (N p-orbitals):',
+              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final n in [2, 3, 4, 5, 6, 8])
+                  ChoiceChip(
+                    label: Text('N=$n'),
+                    selected: _huckelCarbons == n,
+                    onSelected: (_) => setState(() {
+                      _huckelCarbons = n;
+                      final next = HuckelPolyeneResult.solve(
+                        carbons: n,
+                        charge: _huckelCharge,
+                      );
+                      _huckelSelectedMo = next.homoIndex ?? 1;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final (lbl, q) in [('Cation (+1)', 1), ('Neutral (0)', 0), ('Anion (−1)', -1)])
+                  ChoiceChip(
+                    label: Text(lbl),
+                    selected: _huckelCharge == q,
+                    onSelected: (_) => setState(() {
+                      _huckelCharge = q;
+                      final next = HuckelPolyeneResult.solve(
+                        carbons: _huckelCarbons,
+                        charge: q,
+                      );
+                      _huckelSelectedMo = next.homoIndex ?? 1;
+                    }),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      GlowCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${result.systemName}  ·  HOMO–LUMO gap = ${result.homoLumoGapBeta.toStringAsFixed(3)} |β|',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: colors.primary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            HuckelMoDiagramCanvas(
+              result: result,
+              selectedLevelIndex: selectedMo,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final lvl in result.levels)
+                  ChoiceChip(
+                    label: Text(
+                      'Ψ${lvl.index}${lvl.isSomo ? ' (SOMO)' : (lvl.isHomo ? ' (HOMO)' : (lvl.isLumo ? ' (LUMO)' : ''))}',
+                    ),
+                    selected: selectedMo == lvl.index,
+                    onSelected: (_) => setState(() => _huckelSelectedMo = lvl.index),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            _buildDetailRow('Symmetry:', level.symmetryLabel, colors.onSurface),
+            const SizedBox(height: 4),
+            _buildDetailRow(
+              'Terminal Phases:',
+              level.terminalSamePhase
+                  ? 'Same face (+/+) → Disrotatory closure allowed'
+                  : 'Opposite face (+/−) → Conrotatory closure allowed',
+              colors.primary,
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  // ----------------------------------------------------
+  // 3. Woodward-Hoffmann Rules Tab (Expanded 12 Rules + Filter)
+  // ----------------------------------------------------
+  Widget _buildRulesTab() {
+    final colors = Theme.of(context).colorScheme;
+    final filtered = extendedSelectionRules
+        .where(
+          (r) =>
+              _rulesFilter == 'All' ||
+              r.reactionType.toLowerCase().contains(_rulesFilter.toLowerCase()),
+        )
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        AppCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Dewar–Evans–Zimmerman Rule',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: colors.primary,
+                  fontSize: 13.5,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Thermal allowed: (4q+2) electrons in Hückel TS (even antarafacial) OR 4r electrons in Möbius TS (odd antarafacial). Photochemical (hν) reverses the parity.',
+                style: TextStyle(
+                  fontSize: 12.2,
+                  height: 1.4,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final f in ['All', 'Electrocyclic', 'Cycloaddition', 'Sigmatropic'])
+              ChoiceChip(
+                label: Text(f),
+                selected: _rulesFilter == f,
+                onSelected: (_) => setState(() => _rulesFilter = f),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        for (final rule in filtered)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AppCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          rule.reactionType,
+                          style: TextStyle(
+                            color: colors.onSurface,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.primary.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            rule.electronCount,
+                            style: TextStyle(
+                              color: colors.primary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _buildDetailRow(
+                    'Thermal (Δ):',
+                    rule.thermalMode,
+                    AppColors.adaptive(context, AppColors.statusSuccess),
+                  ),
+                  const SizedBox(height: 6),
+                  _buildDetailRow(
+                    'Photochemical (hν):',
+                    rule.photochemicalMode,
+                    AppColors.adaptive(context, AppColors.accentCyan),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    rule.homoSymmetry,
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 11.5,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 

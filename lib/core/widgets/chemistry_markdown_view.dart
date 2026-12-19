@@ -30,33 +30,54 @@ class ChemistryMarkdownView extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
 
-  @override
-  Widget build(BuildContext context) {
-    if (text.trim().isEmpty) {
-      return const SizedBox.shrink();
+  static final Map<String, ({String sanitized, List<_Block>? blocks})>
+  _parseCache = <String, ({String sanitized, List<_Block>? blocks})>{};
+  static const int _maxCacheEntries = 128;
+
+  static ({String sanitized, List<_Block>? blocks}) _resolveParsed(String raw) {
+    final hit = _parseCache.remove(raw);
+    if (hit != null) {
+      _parseCache[raw] = hit;
+      return hit;
     }
-
-    // 1. Sanitize chemistry & auto-wrap naked LaTeX expressions
-    final sanitized = _preprocessText(text.trim());
-
-    // 2. Check if display math blocks ($$...$$ or \[...\]) or tables exist
+    final sanitized = _preprocessText(raw);
     final hasDisplayMath =
         sanitized.contains(r'$$') || sanitized.contains(r'\[');
     final hasTable = RegExp(r'^\|.+\|', multiLine: true).hasMatch(sanitized);
+    final blocks = (hasDisplayMath || hasTable)
+        ? _splitIntoBlocks(sanitized)
+        : null;
+    final entry = (sanitized: sanitized, blocks: blocks);
+    if (_parseCache.length >= _maxCacheEntries) {
+      _parseCache.remove(_parseCache.keys.first);
+    }
+    _parseCache[raw] = entry;
+    return entry;
+  }
 
-    if (!hasDisplayMath && !hasTable) {
-      // Direct unified markdown + inline LaTeX rendering
-      return _buildMarkdownBlock(context, sanitized, textStyle, selectable);
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      return const SizedBox.shrink();
     }
 
-    // Split display math blocks ($$...$$) and tables from Markdown narrative blocks
-    final blocks = _splitIntoBlocks(sanitized);
+    final parsed = _resolveParsed(trimmed);
+    final sanitized = parsed.sanitized;
+    final blocks = parsed.blocks;
+
+    if (blocks == null) {
+      return RepaintBoundary(
+        child: _buildMarkdownBlock(context, sanitized, textStyle, selectable),
+      );
+    }
+
     final defaultStyle =
         textStyle ??
         TextStyle(
           color: Theme.of(context).colorScheme.onSurface,
           fontSize: 14.5,
-          height: 1.45,
+          height: 1.48,
         );
 
     final widgetList = <Widget>[];
@@ -107,7 +128,9 @@ class ChemistryMarkdownView extends StatelessWidget {
       children: widgetList,
     );
 
-    return SizedBox(width: double.infinity, child: column);
+    return RepaintBoundary(
+      child: SizedBox(width: double.infinity, child: column),
+    );
   }
 
   static Widget _buildTableCard(
@@ -183,8 +206,143 @@ class ChemistryMarkdownView extends StatelessWidget {
     return SizedBox(width: double.infinity, child: markdownBody);
   }
 
-  static String _preprocessText(String input) {
+  static String _normalizeHtmlTags(String input) {
+    if (!input.contains('<') && !input.contains('&')) {
+      return input;
+    }
+    const subMap = {
+      '0': '₀',
+      '1': '₁',
+      '2': '₂',
+      '3': '₃',
+      '4': '₄',
+      '5': '₅',
+      '6': '₆',
+      '7': '₇',
+      '8': '₈',
+      '9': '₉',
+      '+': '₊',
+      '-': '₋',
+      '−': '₋',
+      '=': '₌',
+      '(': '₍',
+      ')': '₎',
+      'a': 'ₐ',
+      'e': 'ₑ',
+      'h': 'ₕ',
+      'i': 'ᵢ',
+      'j': 'ⱼ',
+      'k': 'ₖ',
+      'l': 'ₗ',
+      'm': 'ₘ',
+      'n': 'ₙ',
+      'N': 'ₙ',
+      'o': 'ₒ',
+      'p': 'ₚ',
+      'r': 'ᵣ',
+      's': 'ₛ',
+      't': 'ₜ',
+      'u': 'ᵤ',
+      'v': 'ᵥ',
+      'x': 'ₓ',
+    };
+    const supMap = {
+      '0': '⁰',
+      '1': '¹',
+      '2': '²',
+      '3': '³',
+      '4': '⁴',
+      '5': '⁵',
+      '6': '⁶',
+      '7': '⁷',
+      '8': '⁸',
+      '9': '⁹',
+      '+': '⁺',
+      '-': '⁻',
+      '−': '⁻',
+      '=': '⁼',
+      '(': '⁽',
+      ')': '⁾',
+      'n': 'ⁿ',
+      'i': 'ⁱ',
+      'x': 'ˣ',
+      'y': 'ʸ',
+      't': 'ᵗ',
+      'a': 'ᵃ',
+      'b': 'ᵇ',
+      'c': 'ᶜ',
+      'd': 'ᵈ',
+      'e': 'ᵉ',
+      'o': '°',
+      '°': '°',
+      '*': '⁎',
+    };
+
     var s = input;
+    // Decode common HTML chemistry entities
+    s = s
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&rarr;', '→')
+        .replaceAll('&larr;', '←')
+        .replaceAll('&harr;', '⇌')
+        .replaceAll('&rlhar;', '⇌')
+        .replaceAll('&Delta;', 'Δ')
+        .replaceAll('&delta;', 'δ')
+        .replaceAll('&alpha;', 'α')
+        .replaceAll('&beta;', 'β')
+        .replaceAll('&gamma;', 'γ')
+        .replaceAll('&pi;', 'π')
+        .replaceAll('&sigma;', 'σ')
+        .replaceAll('&deg;', '°')
+        .replaceAll('&times;', '×')
+        .replaceAll('&middot;', '·')
+        .replaceAll('&plusmn;', '±')
+        .replaceAll('&le;', '≤')
+        .replaceAll('&ge;', '≥')
+        .replaceAll('&ne;', '≠')
+        .replaceAll('&approx;', '≈')
+        .replaceAll('&minus;', '−');
+
+    // Convert <sub>...</sub> -> Unicode subscripts (handles S<sub>N</sub>1 -> Sₙ1, H<sub>2</sub>O -> H₂O)
+    s = s.replaceAllMapped(
+      RegExp(r'<\s*sub\s*>(.*?)<\s*/\s*sub\s*>', caseSensitive: false, dotAll: true),
+      (m) {
+        final inner = (m[1] ?? '').trim();
+        return inner.split('').map((c) => subMap[c] ?? subMap[c.toLowerCase()] ?? c).join();
+      },
+    );
+
+    // Convert <sup>...</sup> -> Unicode superscripts (handles Fe<sup>3+</sup> -> Fe³⁺, sp<sup>2</sup> -> sp²)
+    s = s.replaceAllMapped(
+      RegExp(r'<\s*sup\s*>(.*?)<\s*/\s*sup\s*>', caseSensitive: false, dotAll: true),
+      (m) {
+        final inner = (m[1] ?? '').trim();
+        return inner.split('').map((c) => supMap[c] ?? supMap[c.toLowerCase()] ?? c).join();
+      },
+    );
+
+    // Convert <br> / <b> / <i> to native Markdown
+    s = s.replaceAll(RegExp(r'<\s*br\s*/?\s*>', caseSensitive: false), '\n');
+    s = s.replaceAllMapped(
+      RegExp(r'<\s*(?:b|strong)\s*>(.*?)<\s*/\s*(?:b|strong)\s*>', caseSensitive: false, dotAll: true),
+      (m) => '**${m[1] ?? ''}**',
+    );
+    s = s.replaceAllMapped(
+      RegExp(r'<\s*(?:i|em)\s*>(.*?)<\s*/\s*(?:i|em)\s*>', caseSensitive: false, dotAll: true),
+      (m) => '*${m[1] ?? ''}*',
+    );
+
+    // Strip any stray unclosed <sub>/<sup> tags
+    s = s.replaceAll(RegExp(r'<\s*/?\s*(?:sub|sup)\s*>', caseSensitive: false), '');
+    return s;
+  }
+
+  static final RegExp _complexLatexPattern = RegExp(
+    r'\\(?:frac|dfrac|tfrac|sqrt|sum|int|iint|oint|prod|lim|begin|overline|underline|widehat|widetilde|vec|overset|underset|stackrel|binom|matrix|pmatrix|bmatrix|cases)\b',
+  );
+
+  static String _preprocessText(String input) {
+    var s = _normalizeHtmlTags(input);
 
     // Failsafe -1: Unescape any escaped LaTeX dollar delimiters ($$ and $) from raw strings or JSON
     s = s.replaceAll(r'\$$', r'$$').replaceAll(r'\$', r'$');
@@ -237,11 +395,21 @@ class ChemistryMarkdownView extends StatelessWidget {
       return '\uE000${displayMathPlaceholders.length - 1}\uE001';
     });
 
-    // 6. Preserve genuine inline math blocks ($...$) before any text cleanups
+    // 6. Inline math ($...$): render simple inline chemistry/rate formulas as seamless
+    // textbook Unicode so flutter_markdown keeps them on the exact same paragraph line
+    // (preventing awkward line breaks around "(Rate = k[Substrate])"), while preserving
+    // complex 2D LaTeX (\frac, \sqrt, \int, etc.) for native flutter_math_fork rendering.
     final inlineMathPlaceholders = <String>[];
     s = s.replaceAllMapped(
       RegExp(r'(?<!\$)\$(?!\$)([^\$\n]+?)(?<!\$)\$(?!\$)'),
       (m) {
+        final inner = (m[1] ?? '').trim();
+        if (inner.isNotEmpty && !_complexLatexPattern.hasMatch(inner)) {
+          final unicode = ChemistryTextFormatter.toUnicodeMath(inner);
+          if (unicode.isNotEmpty && !unicode.contains(r'\')) {
+            return unicode;
+          }
+        }
         inlineMathPlaceholders.add(m[0]!);
         return '\uE002${inlineMathPlaceholders.length - 1}\uE003';
       },

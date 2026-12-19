@@ -924,7 +924,8 @@ class _ExamModeScreenState extends ConsumerState<ExamModeScreen>
                                                     context,
                                                     AppColors.accentGold,
                                                   ),
-                                              foregroundColor: Colors.black,
+                                              foregroundColor:
+                                                  AppColors.onAdaptive(context),
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                     horizontal: 12,
@@ -1171,7 +1172,7 @@ class _ExamModeScreenState extends ConsumerState<ExamModeScreen>
                       context,
                       AppColors.statusSuccess,
                     ),
-                    foregroundColor: Colors.black,
+                    foregroundColor: AppColors.onAdaptive(context),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 6,

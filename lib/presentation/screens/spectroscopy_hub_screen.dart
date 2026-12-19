@@ -537,9 +537,11 @@ class _SpectroscopyHubScreenState extends ConsumerState<SpectroscopyHubScreen>
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF090E17),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white10),
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
                 ),
                 child: Row(
                   children: [

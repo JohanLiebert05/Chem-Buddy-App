@@ -1559,7 +1559,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.adaptive(context, AppColors.present),
-                foregroundColor: Colors.black,
+                foregroundColor: AppColors.onAdaptive(context),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 6,
@@ -1698,7 +1698,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                     context,
                     AppColors.present,
                   ),
-                  foregroundColor: Colors.black,
+                  foregroundColor: AppColors.onAdaptive(context),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,

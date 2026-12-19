@@ -908,9 +908,10 @@ Predict the major organic reaction product and complete step-by-step mechanism i
     }
 
     // 7. Electrophilic Aromatic Substitution: Benzene
+    // A lone benzene with no reagent does not react; do not invent a nitration.
     final isBenzene = lower == 'c1ccccc1' || lower == 'c1=cc=cc=c1';
     if (isBenzene) {
-      return makeResult('c1ccc(cc1)[N+](=O)[O-]', title: 'NITROBENZENE');
+      return null;
     }
     if ((lower.contains('c1ccccc1') || lower.contains('c1=cc=cc=c1')) && (lower.contains('br') || lower.contains('brom'))) {
       return makeResult('c1ccc(cc1)Br', title: 'BROMOBENZENE');

@@ -12,13 +12,13 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(18),
     this.margin,
     this.onTap,
     this.isHighlighted = false,
     this.borderColor,
     this.backgroundColor,
-    this.borderRadius = 18,
+    this.borderRadius = 22,
     this.withGlow = false,
   });
 

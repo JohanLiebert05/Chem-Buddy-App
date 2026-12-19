@@ -25,7 +25,12 @@ class DocumentIngestionService {
     final id = const Uuid().v4();
     final file = File(filePath);
     final bytes = await file.readAsBytes();
-    final storagePath = 'rag/$id/$fileName';
+    final safeFileName = fileName
+        .replaceAll(RegExp(r'[/\\]'), '_')
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
+        .replaceAll(RegExp(r'\.{2,}'), '.');
+    final finalName = safeFileName.isEmpty ? 'document.pdf' : safeFileName;
+    final storagePath = 'rag/$id/$finalName';
 
     await client.storage.from('documents').uploadBinary(storagePath, bytes);
 

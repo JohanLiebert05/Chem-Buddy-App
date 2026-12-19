@@ -182,7 +182,11 @@ class ChatController extends Notifier<ChatState> {
     } catch (e) {
       String cleanMsg = "Chem Buddy AI couldn't complete that request. Please try again.";
       final errStr = e.toString().toLowerCase();
-      if (errStr.contains('socket') || errStr.contains('network') || errStr.contains('offline')) {
+      if (errStr.contains('sign in') || errStr.contains('guest') || errStr.contains('401')) {
+        cleanMsg = 'Sign in with a student account to use ChemBuddy Cloud AI.';
+      } else if (errStr.contains('429') || errStr.contains('rate limit') || errStr.contains('quota')) {
+        cleanMsg = 'AI is busy right now (rate limit reached). Please wait a moment and tap retry.';
+      } else if (errStr.contains('socket') || errStr.contains('network') || errStr.contains('offline')) {
         cleanMsg = 'Network connection issue. Please check your internet and retry.';
       } else if (errStr.contains('timeout')) {
         cleanMsg = 'The request timed out. Please tap retry to try again.';
@@ -196,10 +200,16 @@ class ChatController extends Notifier<ChatState> {
   }
 
   Future<void> retryLastMessage() async {
-    if (state.lastQuestion != null && state.lastQuestion!.isNotEmpty) {
-      // Remove last failed user message if needed or just re-dispatch
+    final lastQ = state.lastQuestion;
+    if (lastQ != null && lastQ.isNotEmpty) {
+      // Remove the trailing failed user message so retrying does not duplicate it.
+      final msgs = List<AiMessage>.from(state.messages);
+      if (msgs.isNotEmpty && msgs.last.role == 'user' && msgs.last.content == lastQ) {
+        msgs.removeLast();
+        state = state.copyWith(messages: msgs, clearError: true);
+      }
       await sendMessage(
-        state.lastQuestion!,
+        lastQ,
         subject: state.lastSubject,
         modelPrompt: state.lastModelPrompt,
         mode: state.lastMode,

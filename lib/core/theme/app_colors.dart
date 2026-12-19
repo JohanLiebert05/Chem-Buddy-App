@@ -40,6 +40,12 @@ class AppColors {
     return result.withAlpha(color.a == 1 ? 255 : (color.a * 255).round());
   }
 
+  /// High-contrast foreground color for buttons filled with [adaptive].
+  static Color onAdaptive(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? Colors.white
+          : const Color(0xFF0B0F19);
+
   // ─── Core Canvas & Surface Tones ───────────────────────────────────
   /// Deepest background — scaffold, app canvas
   static const bg0 = Color(0xFF0A0914);

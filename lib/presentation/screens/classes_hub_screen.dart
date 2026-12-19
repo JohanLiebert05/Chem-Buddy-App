@@ -161,21 +161,22 @@ class _ClassesHubScreenState extends ConsumerState<ClassesHubScreen> {
   @override
   Widget build(BuildContext context) {
     final entries = ref.watch(appControllerProvider).entries;
+    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
         // Top Header with Screen Title & Add Class Shortcut
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
           child: Row(
             children: [
               Expanded(
                 child: Text(
-                  mainTab == 0 ? 'Classes & Schedule' : 'Attendance Tracker',
+                  mainTab == 0 ? 'Classes' : 'Attendance',
                   style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: Theme.of(context).colorScheme.onSurface,
-                    letterSpacing: -0.4,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                    letterSpacing: -0.7,
                   ),
                 ),
               ),
@@ -184,10 +185,9 @@ class _ClassesHubScreenState extends ConsumerState<ClassesHubScreen> {
                   child: IconButton.filledTonal(
                     tooltip: 'Add class',
                     style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHigh,
-                      foregroundColor: Theme.of(context).colorScheme.primary,
+                      backgroundColor: colors.surfaceContainer,
+                      foregroundColor: colors.onSurface,
+                      minimumSize: const Size(42, 42),
                     ),
                     onPressed: () => Navigator.push<bool>(
                       context,
@@ -211,34 +211,54 @@ class _ClassesHubScreenState extends ConsumerState<ClassesHubScreen> {
           ),
         ),
 
-        // Primary View Toggle: [ Schedule  |  Attendance ]
+        // Primary View Toggle: Fluid iOS / Pixel Sliding Segmented Pill
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
           child: Container(
+            height: 44,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant,
-                width: 0.6,
-              ),
+              color: colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(999),
             ),
-            child: Row(
+            child: Stack(
               children: [
-                Expanded(
-                  child: _buildSegmentButton(
-                    index: 0,
-                    icon: Icons.calendar_today_rounded,
-                    label: 'Schedule',
+                AnimatedAlign(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 260),
+                  curve: kExpressiveCurve,
+                  alignment: mainTab == 0
+                      ? Alignment.centerLeft
+                      : Alignment.centerRight,
+                  child: FractionallySizedBox(
+                    widthFactor: 0.5,
+                    heightFactor: 1.0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.secondaryContainer,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
                   ),
                 ),
-                Expanded(
-                  child: _buildSegmentButton(
-                    index: 1,
-                    icon: Icons.how_to_reg_rounded,
-                    label: 'Attendance',
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildSegmentButton(
+                        index: 0,
+                        icon: Icons.calendar_today_rounded,
+                        label: 'Schedule',
+                      ),
+                    ),
+                    Expanded(
+                      child: _buildSegmentButton(
+                        index: 1,
+                        icon: Icons.how_to_reg_rounded,
+                        label: 'Attendance',
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -248,7 +268,7 @@ class _ClassesHubScreenState extends ConsumerState<ClassesHubScreen> {
         // Sub-navigation for Schedule (Today, Week, Month, Scan)
         if (mainTab == 0)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
             child: Row(
               children: [
                 for (final item in [
@@ -259,47 +279,33 @@ class _ClassesHubScreenState extends ConsumerState<ClassesHubScreen> {
                 ].asMap().entries)
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(right: item.key == 3 ? 0 : 6),
+                      padding: EdgeInsets.only(right: item.key == 3 ? 0 : 8),
                       child: SpringPress(
-                        child: InkWell(
-                          onTap: () {
-                            AppHaptics.selection();
-                            setState(() => timetableTab = item.key);
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOutCubic,
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            decoration: BoxDecoration(
-                              color: timetableTab == item.key
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: timetableTab == item.key
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context)
-                                          .colorScheme
-                                          .outlineVariant,
-                                width: 0.6,
-                              ),
-                            ),
-                            child: Text(
-                              item.value,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontWeight: timetableTab == item.key
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                fontSize: 12,
-                                color: timetableTab == item.key
-                                    ? Theme.of(context).colorScheme.onPrimary
-                                    : Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
+                        child: Material(
+                          color: timetableTab == item.key
+                              ? colors.secondaryContainer
+                              : colors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(999),
+                          child: InkWell(
+                            onTap: () {
+                              AppHaptics.selection();
+                              setState(() => timetableTab = item.key);
+                            },
+                            borderRadius: BorderRadius.circular(999),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                              child: Text(
+                                item.value,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontWeight: timetableTab == item.key
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  fontSize: 12.5,
+                                  color: timetableTab == item.key
+                                      ? colors.onSecondaryContainer
+                                      : colors.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
@@ -608,46 +614,38 @@ class _ClassesHubScreenState extends ConsumerState<ClassesHubScreen> {
     required String label,
   }) {
     final isSelected = mainTab == index;
-    return SpringPress(
-      child: InkWell(
-        onTap: () {
+    final colors = Theme.of(context).colorScheme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        if (!isSelected) {
           AppHaptics.selection();
           setState(() => mainTab = index);
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? Theme.of(context).colorScheme.primary
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 15,
+        }
+      },
+      child: Center(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: isSelected
+                  ? colors.onSecondaryContainer
+                  : colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
                 color: isSelected
-                    ? Theme.of(context).colorScheme.onPrimary
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                    ? colors.onSecondaryContainer
+                    : colors.onSurfaceVariant,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 13,
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected
-                      ? Theme.of(context).colorScheme.onPrimary
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

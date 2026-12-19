@@ -31,6 +31,9 @@ class HiveBoxes {
   static const appTutorialState = 'app_tutorial_state';
   static const pyqPredictions = 'pyq_predictions';
   static const pdfOcrBundles = 'pdf_ocr_bundles';
+  static const pdfAnnotations = 'pdf_annotations';
+  static const examIntelligenceProjects = 'exam_intelligence_projects';
+  static const examIntelligenceQuota = 'exam_intelligence_quota';
 
   static const accountControl = 'account_control';
   static String? _activeAccount;
@@ -61,6 +64,9 @@ class HiveBoxes {
     appTutorialState,
     pyqPredictions,
     pdfOcrBundles,
+    pdfAnnotations,
+    examIntelligenceProjects,
+    examIntelligenceQuota,
   ];
   static String _name(String name, String? account) => account == null
       ? name
@@ -92,7 +98,9 @@ class HiveBoxes {
     for (final name in _names) {
       next[name] = await Hive.openBox(_name(name, account));
     }
-    if (account != 'guest' &&
+    final isGuestAccount =
+        account == 'guest' || account.startsWith('guest:');
+    if (!isGuestAccount &&
         control.get('legacyOwner') == null &&
         next[profile]!.get('current') == null) {
       final legacyProfile = await Hive.openBox(profile);
@@ -143,6 +151,11 @@ class LocalStore {
   Box get appTutorialState => HiveBoxes.box(HiveBoxes.appTutorialState);
   Box get pyqPredictions => HiveBoxes.box(HiveBoxes.pyqPredictions);
   Box get pdfOcrBundles => HiveBoxes.box(HiveBoxes.pdfOcrBundles);
+  Box get pdfAnnotations => HiveBoxes.box(HiveBoxes.pdfAnnotations);
+  Box get examIntelligenceProjects =>
+      HiveBoxes.box(HiveBoxes.examIntelligenceProjects);
+  Box get examIntelligenceQuota =>
+      HiveBoxes.box(HiveBoxes.examIntelligenceQuota);
 
   Map<String, dynamic>? getProfile() {
     final raw = _profile.get('current');
@@ -198,6 +211,9 @@ class LocalStore {
       appTutorialState.clear(),
       pyqPredictions.clear(),
       pdfOcrBundles.clear(),
+      pdfAnnotations.clear(),
+      examIntelligenceProjects.clear(),
+      examIntelligenceQuota.clear(),
     ]);
   }
 

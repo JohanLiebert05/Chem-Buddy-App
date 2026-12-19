@@ -123,9 +123,12 @@ class _ClaudeShimmerTextState extends State<ClaudeShimmerText>
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isLight = colors.brightness == Brightness.light;
     final base =
-        widget.baseColor ?? const Color(0xFFE2E8F0).withValues(alpha: 0.85);
-    final highlight = widget.highlightColor ?? Colors.white;
+        widget.baseColor ?? colors.onSurfaceVariant.withValues(alpha: 0.85);
+    final highlight =
+        widget.highlightColor ?? (isLight ? colors.primary : colors.onSurface);
 
     return AnimatedBuilder(
       animation: _shimmerController,
@@ -379,10 +382,7 @@ class _ClaudeThinkingIndicatorState extends State<ClaudeThinkingIndicator>
                     fontSize: widget.fontSize,
                     fontWeight: FontWeight.w500,
                     height: 1.35,
-                    color: AppColors.readableText(
-                      context,
-                      const Color(0xFFE2E8F0),
-                    ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -409,23 +409,25 @@ class _ClaudeThinkingIndicatorState extends State<ClaudeThinkingIndicator>
     );
 
     if (widget.isCard) {
+      final colors = Theme.of(context).colorScheme;
       return Container(
         padding:
             widget.padding ??
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E1638).withValues(alpha: 0.75),
-          borderRadius: BorderRadius.circular(14),
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: Theme.of(context).colorScheme.primary
-                .withValues(alpha: 0.35),
-            width: 1.0,
+            color: colors.outlineVariant.withValues(alpha: 0.45),
+            width: 0.8,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              color: Colors.black.withValues(
+                alpha: colors.brightness == Brightness.light ? 0.06 : 0.22,
+              ),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -452,31 +454,24 @@ class ClaudeThinkingBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 14, left: 4, right: 32),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFF18122B).withValues(alpha: 0.85),
+          color: colors.surfaceContainerLow,
           borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(16),
-            topRight: Radius.circular(16),
-            bottomRight: Radius.circular(16),
-            bottomLeft: Radius.circular(4),
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+            bottomRight: Radius.circular(20),
+            bottomLeft: Radius.circular(6),
           ),
           border: Border.all(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
-            width: 1.0,
+            color: colors.outlineVariant.withValues(alpha: 0.4),
+            width: 0.8,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Theme.of(context).colorScheme.primary
-                  .withValues(alpha: 0.15),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
         ),
         child: ClaudeThinkingIndicator(
           thoughts: thoughts,

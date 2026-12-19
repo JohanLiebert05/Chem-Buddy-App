@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -16,6 +17,7 @@ import '../services/psychology_facts_service.dart';
 
 @pragma('vm:entry-point')
 void notificationTapBackground(NotificationResponse details) {
+  WidgetsFlutterBinding.ensureInitialized();
   NotificationService.handleAttendanceAction(details);
 }
 
@@ -230,8 +232,11 @@ class NotificationService {
       await HiveBoxes.openAll();
     } catch (_) {}
 
-    if (HiveBoxes.activeAccount == 'guest' ||
-        data['account'] != HiveBoxes.activeAccount) {
+    final active = HiveBoxes.activeAccount;
+    if (active == null ||
+        active == 'guest' ||
+        active.startsWith('guest:') ||
+        data['account'] != active) {
       return;
     }
 

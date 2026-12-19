@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../core/chemistry/chemical_graph.dart';
 import '../../core/chemistry/spectroscopy_structure_svg.dart';
 import '../../core/chemistry/spectrum_svg_renderer.dart';
 import '../../core/widgets/app_card.dart';
@@ -25,7 +26,12 @@ class SpectroscopySolverWorkspace extends StatefulWidget {
 class _SpectroscopySolverWorkspaceState
     extends State<SpectroscopySolverWorkspace> {
   final _integrations = TextEditingController();
+  final _protonDetails = TextEditingController();
+  final _deptTypes = TextEditingController();
   List<int> _integrationValues = [];
+  double? _highlightedPosition;
+  Set<int> _highlightedAtoms = const {};
+  String? _highlightedLabel;
   final _formula = TextEditingController(text: 'C8H8O');
   final _ir = TextEditingController(text: '1685, 1600, 1450, 3050');
   final _proton = TextEditingController(text: '2.60, 7.50, 7.95');
@@ -67,7 +73,7 @@ class _SpectroscopySolverWorkspaceState
     super.initState();
     if (widget.initialFormula case final imported?) {
       _formula.text = imported;
-      for (final controller in [_ir, _proton, _carbon, _mass, _integrations]) {
+      for (final controller in [_ir, _proton, _carbon, _mass, _integrations, _protonDetails, _deptTypes]) {
         controller.clear();
       }
     }
@@ -76,7 +82,7 @@ class _SpectroscopySolverWorkspaceState
 
   @override
   void dispose() {
-    for (final controller in [_formula, _ir, _proton, _carbon, _mass, _integrations]) {
+    for (final controller in [_formula, _ir, _proton, _carbon, _mass, _integrations, _protonDetails, _deptTypes]) {
       controller.dispose();
     }
     super.dispose();
@@ -86,7 +92,117 @@ class _SpectroscopySolverWorkspaceState
     _result = null;
     _observed = {};
     _structureShown = false;
+    _highlightedPosition = null;
+    _highlightedAtoms = const {};
+    _highlightedLabel = null;
   });
+
+  List<ProtonSignal>? _buildProtonSignals(List<double> hValues) {
+    if (hValues.isEmpty) return null;
+    final detailTokens = _protonDetails.text
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (_integrationValues.isEmpty && detailTokens.isEmpty) return null;
+    return [
+      for (var i = 0; i < hValues.length; i++)
+        () {
+          final integ = i < _integrationValues.length
+              ? _integrationValues[i]
+              : 1;
+          final raw = i < detailTokens.length ? detailTokens[i] : '';
+          final lower = raw.toLowerCase();
+          final isEx = lower.contains('d2o') || lower.contains('exch');
+          final jMatch = RegExp(r'j\s*=?\s*(\d+(?:\.\d+)?)', caseSensitive: false).firstMatch(raw);
+          final jVal = jMatch != null ? double.tryParse(jMatch.group(1)!) : null;
+          final multMatch = RegExp(r'\b(septet|heptet|quintet|sextet|nonet|quint|ddd|dd|dt|td|dq|qd|br\s*s|s|d|t|q|m)\b', caseSensitive: false).firstMatch(raw);
+          final mult = multMatch?.group(1)?.toLowerCase().replaceAll(RegExp(r'\s+'), '') ?? 'unknown';
+          return ProtonSignal(
+            shift: hValues[i],
+            integration: integ,
+            multiplicity: mult,
+            couplingJ: jVal,
+            isExchangeable: isEx,
+          );
+        }(),
+    ];
+  }
+
+  List<CarbonSignal>? _buildCarbonSignals(List<double> cValues) {
+    if (cValues.isEmpty) return null;
+    final tokens = _deptTypes.text
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty || tokens.length != cValues.length) return null;
+    final result = <CarbonSignal>[];
+    for (var i = 0; i < cValues.length; i++) {
+      final t = tokens[i];
+      final dept = switch (t) {
+        'ch3' || 'me' || '3' => CarbonDeptType.ch3,
+        'ch2' || '2' => CarbonDeptType.ch2,
+        'ch' || '1' => CarbonDeptType.ch,
+        'cq' || 'c_q' || 'c' || '0' || 'q' => CarbonDeptType.cq,
+        _ => null,
+      };
+      if (dept == null) return null;
+      result.add(CarbonSignal(shift: cValues[i], deptType: dept));
+    }
+    return result;
+  }
+
+  Set<int> _atomsForSignal(SpectroscopyCompoundEntry compound, SpectrumSignal signal, SpectrumTechnique tech) {
+    final depiction = SpectroscopyStructureSvg.depict(compound);
+    final graph = depiction.graph;
+    if (graph == null || graph.atoms.isEmpty) return const {};
+    final aLower = signal.assignment.toLowerCase();
+    final hits = <int>{};
+    for (var i = 0; i < graph.atoms.length; i++) {
+      final atom = graph.atoms[i];
+      if ((aLower.contains('carbonyl') || aLower.contains('c=o') || aLower.contains('aldehyde') || aLower.contains('formyl')) &&
+          ((atom.element == 'O' && graph.bonds.any((b) => (b.atom1Id == atom.id || b.atom2Id == atom.id) && b.type == BondType.double)) ||
+              (atom.element == 'C' && graph.bonds.any((b) => (b.atom1Id == atom.id || b.atom2Id == atom.id) && b.type == BondType.double && graph.getAtom(b.atom1Id == atom.id ? b.atom2Id : b.atom1Id)?.element == 'O')))) {
+        hits.add(i);
+      } else if ((aLower.contains('aromatic') || aLower.contains('ring') || aLower.contains('ortho') || aLower.contains('meta') || aLower.contains('para') || aLower.contains('phenyl') || aLower.contains('aryl')) &&
+          graph.bonds.any((b) => (b.atom1Id == atom.id || b.atom2Id == atom.id) && b.type == BondType.aromatic)) {
+        hits.add(i);
+      } else if ((aLower.contains('methyl') || aLower.contains('ch3') || aLower.contains('ch₃')) &&
+          atom.element == 'C' && atom.implicitHydrogens == 3) {
+        hits.add(i);
+      } else if ((aLower.contains('methylene') || aLower.contains('ch2') || aLower.contains('ch₂')) &&
+          atom.element == 'C' && atom.implicitHydrogens == 2) {
+        hits.add(i);
+      } else if ((aLower.contains('oh') || aLower.contains('hydroxyl') || aLower.contains('phenol') || aLower.contains('acid')) &&
+          atom.element == 'O' && atom.implicitHydrogens >= 1) {
+        hits.add(i);
+      } else if ((aLower.contains('nh') || aLower.contains('amin') || aLower.contains('amide')) &&
+          atom.element == 'N') {
+        hits.add(i);
+      } else if (aLower.contains('br') && atom.element == 'Br') {
+        hits.add(i);
+      } else if (aLower.contains('cl') && atom.element == 'Cl') {
+        hits.add(i);
+      }
+    }
+    return hits;
+  }
+
+  void _highlightSignal(SpectroscopyCompoundEntry compound, SpectrumSignal signal, SpectrumTechnique tech) {
+    final atoms = _atomsForSignal(compound, signal, tech);
+    setState(() {
+      if (_highlightedPosition == signal.position) {
+        _highlightedPosition = null;
+        _highlightedAtoms = const {};
+        _highlightedLabel = null;
+      } else {
+        _highlightedPosition = signal.position;
+        _highlightedAtoms = atoms;
+        _highlightedLabel = 'δ ${signal.position.toStringAsFixed(tech == SpectrumTechnique.proton ? 2 : 1)} ppm';
+      }
+    });
+  }
 
   void _analyze() {
     final fields = [
@@ -115,11 +231,14 @@ class _SpectroscopySolverWorkspaceState
         );
         return;
       }
+      final protonSignals = _buildProtonSignals(fields[0].values);
+      final carbonSignals = _buildCarbonSignals(fields[1].values);
       _result = SpectroscopyService.analyzeSpectraStructured(
         formula: _formula.text,
         nmr1HPeaks: fields[0].values,
-        protonSignals: _integrationValues.isEmpty ? null : [for (var i = 0; i < _integrationValues.length; i++) ProtonSignal(shift: fields[0].values[i], integration: _integrationValues[i], multiplicity: 'unknown')],
+        protonSignals: protonSignals,
         nmr13CPeaks: fields[1].values,
+        carbonSignals: carbonSignals,
         irPeaks: fields[2].values,
         msPeaks: fields[3].values,
       );
@@ -135,6 +254,11 @@ class _SpectroscopySolverWorkspaceState
 
   void _preset(SpectroscopyCaseStudy study) {
     _integrations.clear();
+    _protonDetails.clear();
+    _deptTypes.clear();
+    _highlightedPosition = null;
+    _highlightedAtoms = const {};
+    _highlightedLabel = null;
     _formula.text = study.formula;
     _ir.text = SpectralPeakInput.fromAnnotated(
       study.irHighlights,
@@ -164,7 +288,7 @@ class _SpectroscopySolverWorkspaceState
       _formula.text = compound.formula
           .replaceAll('BR', 'Br')
           .replaceAll('CL', 'Cl');
-      for (final controller in [_ir, _proton, _carbon, _mass, _integrations]) {
+      for (final controller in [_ir, _proton, _carbon, _mass, _integrations, _protonDetails, _deptTypes]) {
         controller.clear();
       }
       _observed = {};
@@ -206,6 +330,7 @@ class _SpectroscopySolverWorkspaceState
       gridColor: _hex(colors.outlineVariant),
       observedColor: _hex(colors.primary),
       expectedColor: _hex(colors.tertiary),
+      highlightedPosition: _highlightedPosition,
     );
   }
 
@@ -457,6 +582,33 @@ class _SpectroscopySolverWorkspaceState
         _field('FT-IR Peaks in cm⁻¹ (e.g. 1685, 1600, 1450)', _ir),
         const SizedBox(height: 14),
         _field('Mass Spec m/z Peaks (e.g. 120, 105, 77)', _mass),
+        const SizedBox(height: 10),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          leading: const Icon(Icons.tune_rounded, size: 19),
+          title: const Text(
+            'Advanced Signal Details (Multiplicity, J Hz, D₂O & DEPT-135)',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          subtitle: const Text(
+            'Optional: unlocks trans/cis & ortho/meta/para J analysis, ethyl/isopropyl pairing, and DEPT carbon checks',
+            style: TextStyle(fontSize: 11.5),
+          ),
+          children: [
+            const SizedBox(height: 8),
+            _field(
+              '¹H multiplicity, J Hz & D₂O (comma-sep, e.g. s, t J=7.1, q J=7.1, br s D2O)',
+              _protonDetails,
+              lines: 2,
+            ),
+            const SizedBox(height: 12),
+            _field(
+              '¹³C DEPT-135 types in shift order (CH3, CH2, CH, Cq)',
+              _deptTypes,
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
         const SizedBox(height: 16),
         Wrap(
           spacing: 10,
@@ -597,12 +749,18 @@ class _SpectroscopySolverWorkspaceState
                       ? 'Reference preview'
                       : conflicting
                       ? 'Conflicting evidence'
+                      : (result.sanityReport?.warningCount ?? 0) > 0 && _reference != null
+                      ? 'Partial · review cautions'
                       : _reference != null
-                      ? 'Tentative match'
+                      ? 'Strong library support'
+                      : result.candidateMatches.length > 1
+                      ? 'Ambiguous (${result.candidateMatches.length} candidates)'
                       : 'More evidence needed',
                 ),
                 backgroundColor: conflicting
                     ? colors.errorContainer
+                    : _reference != null
+                    ? colors.primaryContainer
                     : colors.secondaryContainer,
               ),
             ],
@@ -860,14 +1018,22 @@ class _SpectroscopySolverWorkspaceState
           compound,
           technique,
         ))
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 5),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => _highlightSignal(compound, signal, technique),
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _highlightedPosition == signal.position
+                    ? const Color(0xFFF59E0B).withValues(alpha: 0.16)
+                    : colors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(14),
+                border: _highlightedPosition == signal.position
+                    ? Border.all(color: const Color(0xFFF59E0B), width: 1.5)
+                    : null,
+              ),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(
@@ -917,6 +1083,7 @@ class _SpectroscopySolverWorkspaceState
               ],
             ),
           ),
+          ),
       ],
     );
   }
@@ -947,6 +1114,8 @@ class _SpectroscopySolverWorkspaceState
         rows: [
           for (final signal in signals)
             DataRow(
+              selected: _highlightedPosition == signal.position,
+              onSelectChanged: (_) => _highlightSignal(compound, signal, technique),
               cells: [
                 DataCell(
                   Text(
@@ -1180,6 +1349,7 @@ class _SpectroscopySolverWorkspaceState
             reference,
             foreground: _hex(colors.onSurface),
             background: _hex(colors.surfaceContainerLowest),
+            highlightedAtomIndices: _highlightedAtoms,
           )
         : null;
     return AppCard(
@@ -1234,6 +1404,28 @@ class _SpectroscopySolverWorkspaceState
               ),
               const SizedBox(height: 12),
               if (depiction?.svg case final svg?) ...[
+                if (_highlightedLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Chip(
+                          avatar: const Icon(Icons.highlight_rounded, size: 16, color: Color(0xFFD97706)),
+                          label: Text('Highlighted: $_highlightedLabel (${_highlightedAtoms.length} matching atom${_highlightedAtoms.length == 1 ? '' : 's'})'),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _highlightedPosition = null;
+                            _highlightedAtoms = const {};
+                            _highlightedLabel = null;
+                          }),
+                          child: const Text('Clear'),
+                        ),
+                      ],
+                    ),
+                  ),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: AspectRatio(

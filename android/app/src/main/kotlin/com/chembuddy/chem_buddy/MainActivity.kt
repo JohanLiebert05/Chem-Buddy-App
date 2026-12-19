@@ -7,15 +7,28 @@ import io.flutter.embedding.android.FlutterActivity
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestHighestRefreshRate()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        requestHighestRefreshRate()
+    }
+
+    private fun requestHighestRefreshRate() {
         // Keep the current resolution; a resolution switch can blank the display.
-        // Android retains final control over refresh rate and battery policy.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
-                val display = windowManager.defaultDisplay
-                val current = display.mode
-                val modes = display.supportedModes
-                var maxRate = 60f
-                var targetModeId = 0
+                val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    display ?: windowManager.defaultDisplay
+                } else {
+                    @Suppress("DEPRECATION")
+                    windowManager.defaultDisplay
+                } ?: return
+                val current = activeDisplay.mode
+                val modes = activeDisplay.supportedModes
+                var maxRate = current.refreshRate
+                var targetModeId = current.modeId
                 for (mode in modes) {
                     if (mode.physicalWidth == current.physicalWidth &&
                         mode.physicalHeight == current.physicalHeight &&
@@ -24,14 +37,17 @@ class MainActivity : FlutterActivity() {
                         targetModeId = mode.modeId
                     }
                 }
-                if (targetModeId != 0) {
-                    val params = window.attributes
-                    if (Build.VERSION.SDK_INT >= 34) {
-                        // A rate preference lets modern Android choose the mode.
-                        params.preferredRefreshRate = maxRate
-                    } else {
-                        params.preferredDisplayModeId = targetModeId
-                    }
+                val params = window.attributes
+                var changed = false
+                if (params.preferredDisplayModeId != targetModeId) {
+                    params.preferredDisplayModeId = targetModeId
+                    changed = true
+                }
+                if (params.preferredRefreshRate != maxRate) {
+                    params.preferredRefreshRate = maxRate
+                    changed = true
+                }
+                if (changed) {
                     window.attributes = params
                 }
             } catch (_: Exception) {

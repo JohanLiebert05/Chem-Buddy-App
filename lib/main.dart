@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'presentation/providers/appearance_provider.dart';
 import 'core/widgets/app_error_boundary.dart';
+import 'core/widgets/branding/chembuddy_logo.dart';
 import 'data/local/local_store.dart';
 import 'data/remote/notification_service.dart';
 import 'data/remote/supabase_service.dart';
@@ -82,30 +83,61 @@ Future<void> _initializeNotifications() async {
   }
 }
 
-/// Draw immediately instead of holding the native window during service setup.
+/// Draw immediately with the animated ChemBuddy crystal lattice launch screen
+/// while services initialize in parallel, then cross-fade seamlessly into the app.
 class ChemBuddyBootstrap extends StatefulWidget {
-  const ChemBuddyBootstrap({super.key, this.initialize = initializeChemBuddy});
+  const ChemBuddyBootstrap({
+    super.key,
+    this.initialize = initializeChemBuddy,
+    this.minSplashDuration = const Duration(milliseconds: 1650),
+  });
   final Future<Widget> Function() initialize;
+  final Duration minSplashDuration;
 
   @override
   State<ChemBuddyBootstrap> createState() => _ChemBuddyBootstrapState();
 }
 
-class _ChemBuddyBootstrapState extends State<ChemBuddyBootstrap> {
+class _ChemBuddyBootstrapState extends State<ChemBuddyBootstrap>
+    with SingleTickerProviderStateMixin {
   Widget? _ready;
   bool _failed = false;
+  late final AnimationController _wordmarkController;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    _wordmarkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Future<void>.delayed(const Duration(milliseconds: 220), () {
+          if (mounted) _wordmarkController.forward();
+        });
+      }
+      _start();
+    });
+  }
+
+  @override
+  void dispose() {
+    _wordmarkController.dispose();
+    super.dispose();
   }
 
   Future<void> _start() async {
     if (!mounted) return;
     setState(() => _failed = false);
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final minDelay = reduced ? Duration.zero : widget.minSplashDuration;
     try {
-      final ready = await widget.initialize();
+      final results = await Future.wait<dynamic>([
+        widget.initialize(),
+        if (minDelay > Duration.zero) Future<void>.delayed(minDelay),
+      ]);
+      final ready = results.first as Widget;
       if (mounted) setState(() => _ready = ready);
     } catch (error, stack) {
       debugPrint('[Startup] Local storage unavailable: $error\n$stack');
@@ -115,44 +147,130 @@ class _ChemBuddyBootstrapState extends State<ChemBuddyBootstrap> {
 
   @override
   Widget build(BuildContext context) {
-    if (_ready != null) return _ready!;
-    return MaterialApp(
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final isDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    const seed = Color(0xFF5046E5);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: seed,
+      brightness: isDark ? Brightness.dark : Brightness.light,
+      dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+    );
+
+    final splash = MaterialApp(
+      key: const ValueKey('chembuddy-launch-splash'),
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF7028E4)),
+      theme: ThemeData(useMaterial3: true, colorScheme: scheme),
       home: Scaffold(
-        backgroundColor: const Color(0xFFF7F2FA),
-        body: SafeArea(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.science_rounded,
-                  size: 64,
-                  color: Color(0xFF7028E4),
+        backgroundColor: isDark
+            ? const Color(0xFF0A0D18)
+            : const Color(0xFFF8FAFF),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Soft atmospheric Liquid Glass radial aura
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0, -0.14),
+                  radius: 0.95,
+                  colors: [
+                    const Color(
+                      0xFF5046E5,
+                    ).withValues(alpha: isDark ? 0.16 : 0.08),
+                    const Color(
+                      0xFF22D3EE,
+                    ).withValues(alpha: isDark ? 0.07 : 0.045),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.45, 1.0],
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  'ChemBuddy',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                const Text('by Prajwal A Kambar'),
-                const SizedBox(height: 28),
-                if (_failed) ...[
-                  const Text('Unable to open your saved data.'),
-                  TextButton(onPressed: _start, child: const Text('Try again')),
-                ] else
-                  const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-              ],
+              ),
             ),
-          ),
+            SafeArea(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ChemBuddyLogo(
+                      size: 132,
+                      animated: true,
+                      showBadge: true,
+                      playLaunchIntro: true,
+                    ),
+                    const SizedBox(height: 24),
+                    FadeTransition(
+                      opacity: CurvedAnimation(
+                        parent: _wordmarkController,
+                        curve: Curves.easeOutCubic,
+                      ),
+                      child: SlideTransition(
+                        position:
+                            Tween<Offset>(
+                              begin: const Offset(0, 0.18),
+                              end: Offset.zero,
+                            ).animate(
+                              CurvedAnimation(
+                                parent: _wordmarkController,
+                                curve: Curves.easeOutCubic,
+                              ),
+                            ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const ChemBuddyWordmark(fontSize: 31),
+                            const SizedBox(height: 6),
+                            Text(
+                              'by Prajwal A Kambar',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: 0.15,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+                    if (_failed) ...[
+                      Text(
+                        'Unable to open your saved data.',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _start,
+                        child: const Text('Try again'),
+                      ),
+                    ] else
+                      SizedBox(
+                        width: 84,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            minHeight: 3,
+                            backgroundColor: scheme.outlineVariant.withValues(
+                              alpha: 0.35,
+                            ),
+                            color: const Color(0xFF5046E5),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
+    );
+
+    return AnimatedSwitcher(
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 420),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: _ready ?? splash,
     );
   }
 }

@@ -125,7 +125,48 @@ void main() {
 
       expect(res.isMatched, isTrue);
       expect(res.reaction?.reactionId, equals('RXN_E2_001'));
-      expect(res.majorProductSmiles, equals('C=C'));
+      // 2-bromopropane can only give propene (not ethene).
+      expect(res.majorProductSmiles, equals('CC=C'));
+    });
+
+    test('3b. Substrate is preserved: 2-bromobutane Zaitsev vs Hofmann', () async {
+      final zaitsev = await matcher.matchReaction(
+        reactantsSmiles: 'CCC(Br)C',
+        reagents: 'NaOEt',
+        temperature: 'Reflux',
+      );
+      expect(zaitsev.majorProductSmiles, equals('CC=CC'));
+      final hofmann = await matcher.matchReaction(
+        reactantsSmiles: 'CCC(Br)C',
+        reagents: 't-BuOK',
+        temperature: 'Reflux',
+      );
+      expect(hofmann.majorProductSmiles, equals('CCC=C'));
+    });
+
+    test('3c. Chemoselectivity and blocked reactions are honest', () async {
+      final ester = await matcher.matchReaction(
+        reactantsSmiles: 'CCOC(=O)C',
+        reagents: 'NaBH4 / MeOH',
+      );
+      expect(ester.isMatched, isFalse);
+      final tertiary = await matcher.matchReaction(
+        reactantsSmiles: 'CC(C)(C)O',
+        reagents: 'PCC',
+      );
+      expect(tertiary.isMatched, isFalse);
+      final toluene = await matcher.matchReaction(
+        reactantsSmiles: 'Cc1ccccc1',
+        reagents: 'HNO3 / H2SO4',
+      );
+      expect(toluene.isMatched, isTrue);
+      expect(toluene.majorProductSmiles, contains('C'));
+      expect(toluene.minorProducts, isNotEmpty);
+      final aniline = await matcher.matchReaction(
+        reactantsSmiles: 'Nc1ccccc1',
+        reagents: 'CH3COCl / AlCl3',
+      );
+      expect(aniline.isMatched, isFalse);
     });
 
     test('4. Predicts Carbonyl Reduction with NaBH4', () async {

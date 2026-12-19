@@ -2,7 +2,6 @@ import '../../core/widgets/expressive_motion.dart';
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/utils/haptics.dart';
 import '../../core/widgets/glow_card.dart';
 import '../screens/reaction_mechanism_screen.dart';
@@ -45,112 +44,56 @@ class ReactionMechanismsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     if (compact) {
       return GlowCard(
-        borderColor: Theme.of(context).colorScheme.outlineVariant,
         padding: const EdgeInsets.all(14),
         onTap: () => _openMechanisms(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.science_rounded,
-                    size: 16,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'REACTION MECHANISMS',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                      letterSpacing: 0.5,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.adaptive(
-                      context,
-                      AppColors.statusSuccess,
-                    ).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'VERIFIED',
-                    style: TextStyle(
-                      color: AppColors.adaptive(
-                        context,
-                        AppColors.statusSuccess,
-                      ),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 9.5,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Step-by-step electron arrow movements, transition states, and interactive vector diagrams.',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 12.5,
-                height: 1.35,
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: colors.secondaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.science_rounded,
+                size: 18,
+                color: colors.onSecondaryContainer,
               ),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'REACTION MECHANISMS',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10.5,
+                      letterSpacing: 0.8,
+                      color: colors.primary,
+                    ),
                   ),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Interactive curved-arrow pathways & transition states',
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 12.5,
+                      height: 1.35,
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.account_tree_outlined,
-                        size: 13,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      SizedBox(width: 6),
-                      Text(
-                        '10+ Diagrams Active',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: colors.onSurfaceVariant,
             ),
           ],
         ),
@@ -158,8 +101,7 @@ class ReactionMechanismsCard extends StatelessWidget {
     }
 
     return GlowCard(
-      borderColor: Theme.of(context).colorScheme.outlineVariant,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -168,14 +110,13 @@ class ReactionMechanismsCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary
-                      .withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
+                  color: colors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   Icons.science_rounded,
-                  size: 24,
-                  color: Theme.of(context).colorScheme.primary,
+                  size: 22,
+                  color: colors.onSecondaryContainer,
                 ),
               ),
               const SizedBox(width: 12),
@@ -186,18 +127,20 @@ class ReactionMechanismsCard extends StatelessWidget {
                     Text(
                       'REACTION MECHANISMS',
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
-                        letterSpacing: 0.5,
-                        color: Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 10.5,
+                        letterSpacing: 0.9,
+                        color: colors.primary,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Curated organic mechanisms with vector diagrams and arrow pushing',
+                      'Curved-Arrow Atlas',
                       style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        letterSpacing: -0.3,
+                        color: colors.onSurface,
                       ),
                     ),
                   ],
@@ -205,59 +148,42 @@ class ReactionMechanismsCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
-            'Explore 10+ core MSc reaction mechanisms complete with curved electron arrows, transition states, vector diagrams, and synthetic applications.',
+            'Explore core MSc reaction mechanisms with step-by-step electron flow, transition states, and synthetic scope.',
             style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12.5,
-              height: 1.4,
+              color: colors.onSurfaceVariant,
+              fontSize: 13,
+              height: 1.42,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: _previewReactions.map((entry) {
+            spacing: 7,
+            runSpacing: 7,
+            children: _previewReactions.take(6).map((entry) {
               final id = entry.$1;
               final name = entry.$2;
               return SpringPress(
-                child: InkWell(
-                  onTap: () => _openMechanisms(context, id),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant,
+                child: Material(
+                  color: colors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(999),
+                  child: InkWell(
+                    onTap: () => _openMechanisms(context, id),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.arrow_outward_rounded,
-                          size: 12,
-                          color: AppColors.adaptive(
-                            context,
-                            AppColors.accentCyan,
-                          ),
+                      child: Text(
+                        name,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: colors.onSurface,
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          name,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -268,23 +194,17 @@ class ReactionMechanismsCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: SpringPress(
-              child: FilledButton.icon(
+              child: FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context)
-                      .colorScheme
-                      .primaryContainer,
-                  foregroundColor: Theme.of(context)
-                      .colorScheme
-                      .onPrimaryContainer,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
                 ),
                 onPressed: () => _openMechanisms(context),
-                icon: const Icon(Icons.hub_rounded, size: 18),
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 label: const Text(
-                  'Explore Reaction Mechanisms',
+                  'Open Mechanism Atlas',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                 ),
               ),
