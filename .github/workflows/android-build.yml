@@ -76,12 +76,13 @@ jobs:
           CHEMBUDDY_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           CHEMBUDDY_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --release
+          flutter build apk --release --split-per-abi --split-debug-info=build/app/outputs/symbols
           VERSION=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
-          cp build/app/outputs/flutter-apk/app-release.apk "ChemBuddy-v${VERSION}.apk"
-          sha256sum "ChemBuddy-v${VERSION}.apk" > "ChemBuddy-v${VERSION}.apk.sha256"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "ChemBuddy-v${VERSION}-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "ChemBuddy-v${VERSION}-armeabi-v7a.apk"
+          sha256sum "ChemBuddy-v${VERSION}-arm64.apk" "ChemBuddy-v${VERSION}-armeabi-v7a.apk" > "ChemBuddy-v${VERSION}.sha256"
           if [ "${{ github.event.inputs.build_aab }}" = "true" ]; then
-            flutter build appbundle --release
+            flutter build appbundle --release --split-debug-info=build/app/outputs/symbols
             cp build/app/outputs/bundle/release/app-release.aab "ChemBuddy-v${VERSION}.aab"
           fi
 
@@ -91,7 +92,7 @@ jobs:
           name: chembuddy-android-${{ github.sha }}
           path: |
             ChemBuddy-v*.apk
-            ChemBuddy-v*.apk.sha256
+            ChemBuddy-v*.sha256
             ChemBuddy-v*.aab
           if-no-files-found: warn
           retention-days: 30
