@@ -17,6 +17,7 @@ import '../../data/services/reaction_mechanism_service.dart';
 import '../../data/services/study_analytics_service.dart';
 import '../providers/app_providers.dart';
 import 'app_guides_screen.dart';
+import 'beta_feedback_screen.dart';
 import '../widgets/profile_appearance_card.dart';
 import '../../core/widgets/curiosity_cabinet.dart';
 import 'beginner_tutorial_dialog.dart';
@@ -640,6 +641,49 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           icon: Icons.settings_rounded,
         ),
         const SizedBox(height: 8),
+        GlowCard(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const BetaFeedbackScreen(),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.bug_report_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Beta Feedback & Version',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      'Report bugs, share ideas, view release notes & privacy settings',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
         GlowCard(
           onTap: () => Navigator.push(
             context,

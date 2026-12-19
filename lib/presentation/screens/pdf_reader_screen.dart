@@ -15,6 +15,7 @@ import '../../core/widgets/expressive_motion.dart';
 import '../../core/widgets/liquid_glass.dart';
 import '../../data/models/library_models.dart';
 import '../../data/models/pdf_reader_models.dart';
+import '../../data/services/beta_analytics_service.dart';
 import '../../data/services/pdf_document_inspector.dart';
 import '../../data/services/pdf_library_service.dart';
 import '../providers/app_providers.dart';
@@ -111,6 +112,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
       store: ref.read(localStoreProvider),
     );
     _loadAnnotations();
+    BetaAnalyticsService.instance.track('pdf_viewed', feature: 'pdf_viewer');
     _scrollController.addListener(_onScrollTrackPage);
     _openDocument();
   }
@@ -300,6 +302,12 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
     final inspection = _inspection;
     if (inspection == null) return;
     final results = inspection.search(query);
+    if (query.trim().length >= 3) {
+      BetaAnalyticsService.instance.track(
+        'pdf_search_used',
+        feature: 'pdf_viewer',
+      );
+    }
     setState(() {
       _searchMatches = results;
       _activeMatchIndex = results.isNotEmpty ? 0 : -1;

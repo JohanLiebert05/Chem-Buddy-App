@@ -60,10 +60,13 @@ app.*.map.json
 *.keystore
 service_account*.json
 
-# Supabase CLI caches & local state
-supabase/.temp/
+# Private backend, SQL schemas, and internal release docs — never push to GitHub
+supabase/
+*.sql
 .supabase/
-supabase/.branches/
+docs/BETA_RELEASE_GUIDE.md
+key.properties
+android/key.properties
 
 # Release APKs (too large for GitHub)
 *.apk

@@ -16,6 +16,7 @@ import '../../core/widgets/liquid_glass.dart';
 import '../../data/models/exam_intelligence_models.dart';
 import '../../data/models/library_models.dart';
 import '../../data/models/smart_flashcard.dart';
+import '../../data/services/beta_analytics_service.dart';
 import '../../data/services/exam_intelligence_engine.dart';
 import '../../data/services/exam_intelligence_repository.dart';
 import '../../data/services/exam_pdf_generator.dart';
@@ -58,6 +59,10 @@ class _ExamIntelligenceScreenState
     _repo = ExamIntelligenceRepository(store: ref.read(localStoreProvider));
     _engine = ExamIntelligenceEngine(repository: _repo);
     _reloadProjects();
+    BetaAnalyticsService.instance.track(
+      'exam_intelligence_opened',
+      feature: 'exam_intelligence',
+    );
   }
 
   void _reloadProjects({String? selectId}) {

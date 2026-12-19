@@ -1,3 +1,0 @@
-[functions]
-  [functions.ask-chembuddy]
-    verify_jwt = true

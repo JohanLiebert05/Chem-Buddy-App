@@ -34,6 +34,10 @@ class HiveBoxes {
   static const pdfAnnotations = 'pdf_annotations';
   static const examIntelligenceProjects = 'exam_intelligence_projects';
   static const examIntelligenceQuota = 'exam_intelligence_quota';
+  static const analyticsEvents = 'analytics_events';
+  static const betaFeedback = 'beta_feedback';
+  static const appReleases = 'app_releases';
+  static const betaInvitations = 'beta_invitations';
 
   static const accountControl = 'account_control';
   static String? _activeAccount;
@@ -67,6 +71,10 @@ class HiveBoxes {
     pdfAnnotations,
     examIntelligenceProjects,
     examIntelligenceQuota,
+    analyticsEvents,
+    betaFeedback,
+    appReleases,
+    betaInvitations,
   ];
   static String _name(String name, String? account) => account == null
       ? name
@@ -156,6 +164,10 @@ class LocalStore {
       HiveBoxes.box(HiveBoxes.examIntelligenceProjects);
   Box get examIntelligenceQuota =>
       HiveBoxes.box(HiveBoxes.examIntelligenceQuota);
+  Box get analyticsEvents => HiveBoxes.box(HiveBoxes.analyticsEvents);
+  Box get betaFeedback => HiveBoxes.box(HiveBoxes.betaFeedback);
+  Box get appReleases => HiveBoxes.box(HiveBoxes.appReleases);
+  Box get betaInvitations => HiveBoxes.box(HiveBoxes.betaInvitations);
 
   Map<String, dynamic>? getProfile() {
     final raw = _profile.get('current');
@@ -214,6 +226,10 @@ class LocalStore {
       pdfAnnotations.clear(),
       examIntelligenceProjects.clear(),
       examIntelligenceQuota.clear(),
+      analyticsEvents.clear(),
+      betaFeedback.clear(),
+      appReleases.clear(),
+      betaInvitations.clear(),
     ]);
   }
 

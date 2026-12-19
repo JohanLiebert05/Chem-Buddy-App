@@ -6,8 +6,12 @@ import 'presentation/providers/appearance_provider.dart';
 import 'core/widgets/app_error_boundary.dart';
 import 'core/widgets/exit_confirmation.dart';
 import 'core/widgets/hex_background.dart';
+import 'core/widgets/remote_version_gate.dart';
 import 'presentation/providers/app_providers.dart';
+import 'presentation/screens/admin/admin_analytics_screen.dart';
 import 'presentation/screens/admin/admin_shell.dart';
+import 'presentation/screens/beta_download_screen.dart';
+import 'presentation/screens/beta_feedback_screen.dart';
 import 'presentation/screens/onboarding_flow.dart';
 import 'presentation/shell/main_shell.dart';
 
@@ -59,8 +63,15 @@ class ChemBuddyApp extends ConsumerWidget {
           ? Duration.zero
           : const Duration(milliseconds: 360),
       scrollBehavior: AppTheme.scrollBehavior,
+      routes: {
+        '/admin/analytics': (_) => const AdminAnalyticsScreen(),
+        '/beta/feedback': (_) => const BetaFeedbackScreen(),
+        '/beta/download': (_) => const BetaDownloadScreen(),
+      },
       home: ExitConfirmation(
-        child: AppErrorBoundary(screenName: 'ChemBuddy Home', child: home),
+        child: RemoteVersionGate(
+          child: AppErrorBoundary(screenName: 'ChemBuddy Home', child: home),
+        ),
       ),
     );
   }

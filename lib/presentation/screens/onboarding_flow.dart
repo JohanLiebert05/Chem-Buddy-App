@@ -23,9 +23,8 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
   bool _saving = false;
   String? _university;
   int _semester = 1;
-  final _selected = {
-    for (final subject in SeedData.mscChemistrySubjects) subject.code,
-  };
+  // In 1st and 3rd semester, students must manually pick their own subjects.
+  final Set<String> _selected = {};
   final _elective = TextEditingController(text: 'Open Elective');
   final _customName = TextEditingController();
   final _customCode = TextEditingController();
@@ -52,7 +51,11 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
       return;
     }
     if (_selected.isEmpty && _customName.text.trim().isEmpty) {
-      setState(() => _error = 'Choose at least one subject to start.');
+      setState(
+        () => _error = (_semester == 1 || _semester == 3)
+            ? 'Sem $_semester with zero subjects? Even a noble gas makes more bonds than that — pick your subjects manually to continue!'
+            : 'Choose at least one subject to start.',
+      );
       return;
     }
     if (_customName.text.trim().isNotEmpty && _customCode.text.trim().isEmpty) {
@@ -345,9 +348,20 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
                                             selected: _semester == semester,
                                             onSelected: _saving
                                                 ? null
-                                                : (_) => setState(
-                                                    () => _semester = semester,
-                                                  ),
+                                                : (_) => setState(() {
+                                                    _semester = semester;
+                                                    if (semester == 1 ||
+                                                        semester == 3) {
+                                                      _selected.clear();
+                                                    } else if (_selected
+                                                        .isEmpty) {
+                                                      _selected.addAll(
+                                                        SeedData
+                                                            .mscChemistrySubjects
+                                                            .map((s) => s.code),
+                                                      );
+                                                    }
+                                                  }),
                                           ),
                                         ),
                                     ],

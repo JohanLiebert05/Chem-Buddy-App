@@ -13,6 +13,7 @@ import 'core/widgets/branding/chembuddy_logo.dart';
 import 'data/local/local_store.dart';
 import 'data/remote/notification_service.dart';
 import 'data/remote/supabase_service.dart';
+import 'data/services/beta_analytics_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +57,7 @@ Future<Widget> initializeChemBuddy() async {
   await storage;
   // Notification callbacks access Hive; initialize only after boxes are ready.
   await Future.wait([cloud, _initializeNotifications()]);
+  BetaAnalyticsService.instance.startSession();
   final appearanceStorage = await preferences;
   return ProviderScope(
     overrides: [appearanceStorageProvider.overrideWithValue(appearanceStorage)],

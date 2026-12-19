@@ -12,6 +12,7 @@ import '../../core/widgets/branding/chembuddy_mascot.dart';
 import '../../core/widgets/glow_card.dart';
 import '../../core/widgets/liquid_glass.dart';
 import '../../data/models/smart_flashcard.dart';
+import '../../data/services/beta_analytics_service.dart';
 import '../../data/services/flashcard_service.dart';
 import '../providers/app_providers.dart';
 import 'smart_flashcards_generate_screen.dart';
@@ -71,6 +72,10 @@ class _SmartFlashcardsHubState extends ConsumerState<SmartFlashcardsHub> {
   void initState() {
     super.initState();
     ref.read(flashcardServiceProvider).syncPending();
+    BetaAnalyticsService.instance.track(
+      'flashcard_opened',
+      feature: 'flashcards',
+    );
   }
 
   @override

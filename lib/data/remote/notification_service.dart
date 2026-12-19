@@ -505,6 +505,17 @@ class NotificationService {
       scheduledCount += scheduledSets;
     }
 
+    if (prefs.studyReminders) {
+      scheduledCount += await _scheduleWittyStudyBanter();
+    }
+
+    // Sem 1 / Sem 3 manual subject selection banter nudge when subjects are empty
+    final profileRaw = LocalStore().getProfile();
+    final sem = (profileRaw?['semester'] as num?)?.toInt() ?? 1;
+    if ((sem == 1 || sem == 3) && (subjects == null || subjects.isEmpty)) {
+      scheduledCount += await _scheduleMissingSubjectsBanter(sem);
+    }
+
     if (prefs.dailyPsychologyFact) {
       final scheduledFacts = await _scheduleDailyPsychologyFacts(prefs);
       scheduledCount += scheduledFacts;
@@ -512,6 +523,188 @@ class NotificationService {
 
     debugPrint(
       '[NotificationService] Resync complete. Scheduled $scheduledCount active notifications/alarms.',
+    );
+  }
+
+  /// Witty chemistry-themed study banter pool for daily study nudges & previews.
+  static const List<({String title, String body})> wittyStudyBanter = [
+    (
+      title: '⚗️ Activation Energy Check',
+      body:
+          'Scrolling reels is exothermic, opening your notes is endothermic. Be your own catalyst — 10 minutes of ChemBuddy now!',
+    ),
+    (
+      title: '🧪 Your Syllabus Is Not a Noble Gas',
+      body:
+          'It will not stay inert until exam week. Open one deck or mechanism before entropy wins.',
+    ),
+    (
+      title: '⚡ SN2 Backside Attack Incoming',
+      body:
+          'Surprise vivas hit with 100% Walden inversion when you skip revision. Knock out 5 flashcards right now.',
+    ),
+    (
+      title: '🔥 Gibbs Free Energy of Procrastination',
+      body:
+          'Delta G is negative for watching one more video, but Delta H of exam-night panic is off the charts. Study 15 mins!',
+    ),
+    (
+      title: '🔬 Resonance-Stabilized Excuses',
+      body:
+          '"I\'ll study after dinner" has more resonance structures than phenanthrene. Break the loop and run a quick quiz.',
+    ),
+    (
+      title: '🧲 Le Chatelier\'s Principle Applies to Exams',
+      body:
+          'When exam pressure increases, equilibrium shifts toward whoever actually revised. Do one topic today.',
+    ),
+    (
+      title: '💎 Zero-Order Effort = Zero-Order Marks',
+      body:
+          'Rate = k[Focus]. Even a single 10-minute session keeps your reaction rate alive. Jump in!',
+    ),
+    (
+      title: '🌀 Entropy Alert on Your Desk',
+      body:
+          'Your unopened textbook is achieving maximum disorder. Restore some crystal-lattice discipline with a quick review.',
+    ),
+    (
+      title: '🧫 Pericyclic Reality Check',
+      body:
+          'Woodward-Hoffmann rules won\'t telepathically diffuse into your brain by osmosis. Open the FMO workbench!',
+    ),
+    (
+      title: '🎯 Half-Life of Yesterday\'s Lecture',
+      body:
+          'Without active recall, today\'s notes decay faster than Carbon-11. Lock them in with 5 flashcards.',
+    ),
+    (
+      title: '☕ Catalyst Needed?',
+      body:
+          'Your coffee has done its part. Now let\'s lower the activation barrier on Organic or Inorganic Chemistry.',
+    ),
+    (
+      title: '📊 Spectrum of Productivity',
+      body:
+          'Strong broad peak at 3400 cm-1: that\'s you sighing at the syllabus. Open Spectroscopy Hub and crush one problem.',
+    ),
+  ];
+
+  static ({String title, String body}) pickStudyBanter([int? seed]) {
+    final idx = (seed ?? DateTime.now().day) % wittyStudyBanter.length;
+    return wittyStudyBanter[idx.abs()];
+  }
+
+  /// Witty banter specifically nudging 1st or 3rd semester students who haven't
+  /// manually selected their subjects yet.
+  static ({String title, String body}) buildMissingSubjectsBanter(
+    int semester, {
+    int variant = 0,
+  }) {
+    final semLabel = semester == 1 ? '1st Sem' : '3rd Sem';
+    final lines = [
+      (
+        title: '🧪 $semLabel Ghost Timetable Detected!',
+        body:
+            'You haven\'t manually picked your $semLabel subjects yet. Even Helium has a clearer shell configuration — tap to choose them!',
+      ),
+      (
+        title: '⚗️ $semLabel Subjects Missing in Action',
+        body:
+            'Running $semLabel with zero subjects? Bold strategy, terrible yield. Pick your subjects manually so ChemBuddy can track your classes.',
+      ),
+      (
+        title: '🎯 Quick $semLabel Setup Nudge',
+        body:
+            'Your $semLabel subject list is currently an empty beaker. Add your subjects manually before attendance season strikes!',
+      ),
+    ];
+    return lines[variant.abs() % lines.length];
+  }
+
+  Future<int> _scheduleWittyStudyBanter() async {
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled = 0;
+    for (var dayOffset = 0; dayOffset < 14; dayOffset++) {
+      final fire = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + dayOffset,
+        19,
+        30,
+      );
+      if (fire.isBefore(now)) continue;
+      final quip = pickStudyBanter(now.day + dayOffset);
+      await _plugin.zonedSchedule(
+        76000 + dayOffset,
+        quip.title,
+        quip.body,
+        fire,
+        const NotificationDetails(
+          android: flashcardChannel,
+          iOS: DarwinNotificationDetails(),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      scheduled++;
+    }
+    return scheduled;
+  }
+
+  Future<int> _scheduleMissingSubjectsBanter(int semester) async {
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled = 0;
+    for (var dayOffset = 0; dayOffset < 5; dayOffset++) {
+      final fire = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + dayOffset,
+        10,
+        15,
+      );
+      if (fire.isBefore(now)) continue;
+      final banter = buildMissingSubjectsBanter(semester, variant: dayOffset);
+      await _plugin.zonedSchedule(
+        77000 + dayOffset,
+        banter.title,
+        banter.body,
+        fire,
+        const NotificationDetails(
+          android: classChannel,
+          iOS: DarwinNotificationDetails(),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+      scheduled++;
+    }
+    return scheduled;
+  }
+
+  Future<void> sendTestStudyBanterNotification({
+    int? semester,
+    bool missingSubjects = false,
+  }) async {
+    if (!ready) return;
+    final quip = (missingSubjects && (semester == 1 || semester == 3))
+        ? buildMissingSubjectsBanter(
+            semester!,
+            variant: DateTime.now().second,
+          )
+        : pickStudyBanter(DateTime.now().second);
+    await _plugin.show(
+      77999,
+      quip.title,
+      quip.body,
+      const NotificationDetails(
+        android: flashcardChannel,
+        iOS: DarwinNotificationDetails(),
+      ),
     );
   }
 

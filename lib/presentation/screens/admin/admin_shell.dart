@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/hex_background.dart';
 import '../../../core/widgets/liquid_glass.dart';
 import '../../shell/main_shell.dart';
+import 'admin_analytics_screen.dart';
 import 'admin_dashboard_screen.dart';
+import 'admin_releases_screen.dart';
 import 'student_management_screen.dart';
 import 'content_management_screen.dart';
 import 'rag_management_screen.dart';
@@ -24,6 +26,8 @@ class _AdminShellState extends State<AdminShell> {
 
   static const _tabs = [
     AdminDashboardScreen(),
+    AdminAnalyticsScreen(),
+    AdminReleasesScreen(),
     StudentManagementScreen(),
     ContentManagementScreen(),
     RagManagementScreen(),
@@ -159,6 +163,16 @@ class _AdminShellState extends State<AdminShell> {
                             label: Text('Dashboard'),
                           ),
                           NavigationRailDestination(
+                            icon: Icon(Icons.insights_outlined),
+                            selectedIcon: Icon(Icons.insights),
+                            label: Text('Analytics'),
+                          ),
+                          NavigationRailDestination(
+                            icon: Icon(Icons.system_update_outlined),
+                            selectedIcon: Icon(Icons.system_update),
+                            label: Text('Releases'),
+                          ),
+                          NavigationRailDestination(
                             icon: Icon(Icons.people_outline),
                             selectedIcon: Icon(Icons.people),
                             label: Text('Students'),
@@ -203,6 +217,16 @@ class _AdminShellState extends State<AdminShell> {
                         icon: Icon(Icons.dashboard_outlined),
                         selectedIcon: Icon(Icons.dashboard),
                         label: 'Dashboard',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.insights_outlined),
+                        selectedIcon: Icon(Icons.insights),
+                        label: 'Analytics',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.system_update_outlined),
+                        selectedIcon: Icon(Icons.system_update),
+                        label: 'Releases',
                       ),
                       NavigationDestination(
                         icon: Icon(Icons.people_outline),
